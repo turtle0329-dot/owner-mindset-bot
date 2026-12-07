@@ -127,6 +127,13 @@ def tiingo_remaining() -> int:
     return TIINGO_MONTHLY_LIMIT - len(used)
 
 
+TIINGO_INTERVAL = 75.0  # 무료: 시간당 50회, 하루 1000회
+
+
+class TiingoRateLimit(RuntimeError):
+    pass
+
+
 def fetch_tiingo(t: str, start: str = "2000-01-01") -> pd.DataFrame | None:
     key = os.environ.get("TIINGO_API_KEY")
     if not key and not os.environ.get("TIINGO_VIA_PROXY"):
@@ -138,7 +145,10 @@ def fetch_tiingo(t: str, start: str = "2000-01-01") -> pd.DataFrame | None:
     if key:
         headers["Authorization"] = f"Token {key}"
     r = http.get(f"https://api.tiingo.com/tiingo/daily/{sym}/prices", host_key="tiingo",
-                 min_interval=1.0, headers=headers, params={"startDate": start, "resampleFreq": "daily"})
+                 min_interval=TIINGO_INTERVAL, retries=1, headers=headers,
+                 params={"startDate": start, "resampleFreq": "daily"})
+    if r.status_code == 429:
+        raise TiingoRateLimit("Tiingo 시간당 요청 한도 초과: 나중에 `fetch --tiingo-only` 로 이어 받으세요")
     _tiingo_use(t)
     if r.status_code != 200:
         _tiingo_error(t, f"{r.status_code} {r.text[:120]}")
@@ -181,6 +191,9 @@ def ensure(tickers: list[str], *, start: str = "2000-01-01", refresh: bool = Fal
                 except RuntimeError as e:
                     log(str(e))
                     use_tiingo = False
+                    _mark_missing(t, "yahoo")  # Tiingo 미시도로 남겨 다음에 재시도
+                    stats["missing"].append(t)
+                    continue
             if got is not None and len(got) > 20:
                 _save(t, got, "tiingo")
                 stats["tiingo"] += 1
@@ -189,6 +202,29 @@ def ensure(tickers: list[str], *, start: str = "2000-01-01", refresh: bool = Fal
                 stats["missing"].append(t)
         if (i + 1) % 50 == 0:
             log(f"  가격 {i + 1}/{len(tickers)}")
+    return stats
+
+
+def ensure_tiingo(tickers: list[str], *, start: str = "2000-01-01", log=print) -> dict:
+    """Yahoo 에 없는 종목만 Tiingo 로 받기 (요청 간격 75초)."""
+    stats = {"tiingo": 0, "fail": 0, "left": 0}
+    miss = _missing()
+    todo = [t for t in tickers if not _path(t).exists() and miss.get(t) == "yahoo"]
+    log(f"Tiingo 대상 {len(todo)}개, 예상 {len(todo) * TIINGO_INTERVAL / 3600:.1f}시간")
+    for i, t in enumerate(todo):
+        try:
+            got = fetch_tiingo(t, start)
+        except RuntimeError as e:
+            log(str(e))
+            stats["left"] = len(todo) - i
+            break
+        if got is not None and len(got) > 20:
+            _save(t, got, "tiingo")
+            stats["tiingo"] += 1
+        else:
+            _mark_missing(t, "tiingo")
+            stats["fail"] += 1
+        log(f"  Tiingo {i + 1}/{len(todo)} {t} {'ok' if got is not None else 'fail'}")
     return stats
 
 

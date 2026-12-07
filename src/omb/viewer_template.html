@@ -1,0 +1,233 @@
+<title>오너뷰 백테스트 차트</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&family=Inter+Tight:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: 트레이딩 터미널
+   IDEA 증권사 HTS 화면 - 어두운 패널, 얇은 선, 숫자는 오른쪽 정렬
+   PICTURE 전략별 자산 곡선(로그) + 낙폭, 종목 탭은 캔들 + 매매 표시
+   COLOUR 먹색 바탕, 5-A 노랑 강조, 상승 빨강 하락 파랑(국내 관례)
+   TYPE Inter Tight(숫자) + IBM Plex Sans KR(본문)
+   LAYOUT 위: 제목/구간 버튼, 큰 차트 + 낙폭 띠, 아래 성과표. 폰은 세로로 쌓기 */
+:root{color-scheme:dark;--bg:#0e1115;--panel:#151a20;--line:#252b34;--ink:#e7e9ec;--mut:#8d96a1;--up:#f04452;--dn:#3d8bff;--acc:#ffd24a}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;margin:0;overflow-x:clip}
+.wrap{max-width:1320px;margin:0 auto;padding-block:20px 48px;padding-left:max(3vw,16px,env(safe-area-inset-left,0px));padding-right:max(3vw,16px,env(safe-area-inset-right,0px))}
+.num,td.n,th.n{font-family:"Inter Tight",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin-bottom:14px}
+h1{font:600 30px/1.1 "IBM Plex Sans KR",sans-serif;letter-spacing:-.02em;margin:0}
+.sub{color:var(--mut);font-size:13px;margin-top:6px}
+.tabs,.seg{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;font-size:14px;color:var(--mut);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px;min-height:38px;cursor:pointer}
+button:hover{color:var(--ink);border-color:#3a424d}
+button[aria-pressed=true]{color:var(--bg);background:var(--ink);border-color:var(--ink)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--line)}
+.legend{font-size:13px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 14px}
+.legend b{color:var(--ink);font-weight:500}
+#main{height:min(56vh,520px)}
+#dd{height:150px;border-top:1px solid var(--line)}
+#candle{height:min(62vh,560px)}
+.lbl{font-size:12px;color:var(--mut);padding:6px 12px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{color:var(--mut);font-weight:400;text-align:left;font-size:12.5px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.n,th.n{text-align:right}
+tr.off td{opacity:.35}
+.sw{display:inline-block;width:12px;height:3px;border-radius:2px;vertical-align:middle;margin-right:8px}
+tbody tr.row{cursor:pointer}
+tbody tr.row:hover td{background:#1a2028}
+.pos{color:var(--up)}.neg{color:var(--dn)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px}
+select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 10px;min-height:38px}
+.note{color:var(--mut);font-size:13px;margin-top:10px}
+#loading{color:var(--mut);padding:40px 0}
+@media(max-width:600px){h1{font-size:24px}th,td{padding:7px 6px;font-size:13px}#dd{height:110px}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div><h1>오너뷰 백테스트 차트</h1><div class="sub" id="sub">결과 파일을 불러오는 중</div></div>
+    <div class="tabs" role="tablist">
+      <button id="tabEq" aria-pressed="true">전략 자산 곡선</button>
+      <button id="tabSt" aria-pressed="false">종목 차트</button>
+    </div>
+  </header>
+  <div id="loading">data.json 불러오는 중...</div>
+
+  <section id="vEq" hidden>
+    <div class="panel">
+      <div class="bar">
+        <div class="seg" id="ranges"></div>
+        <div class="legend" id="eqLegend"></div>
+      </div>
+      <div id="main"></div>
+      <div class="lbl">고점 대비 낙폭 (%)</div>
+      <div id="dd"></div>
+    </div>
+    <div class="panel grid2" style="margin-top:14px">
+      <div class="scroll"><table id="stats"></table></div>
+    </div>
+    <p class="note">구간을 바꾸면 그 구간 첫날을 100으로 다시 맞추고 연복리, 낙폭, 샤프도 그 구간 기준으로 다시 계산합니다. 표의 행을 누르면 차트에서 켜고 끕니다.</p>
+  </section>
+
+  <section id="vSt" hidden>
+    <div class="panel">
+      <div class="bar">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <select id="tk" aria-label="종목"></select>
+          <div class="seg" id="stratSeg"></div>
+        </div>
+        <div class="legend" id="stLegend"></div>
+      </div>
+      <div id="candle"></div>
+    </div>
+    <div class="panel" style="margin-top:14px">
+      <div class="bar"><div class="legend" id="trSum"></div></div>
+      <div class="scroll" style="max-height:420px;overflow-y:auto"><table id="trades"></table></div>
+    </div>
+    <p class="note">상승 빨강, 하락 파랑. 이동평균 20/60/120일. 매수는 봉 아래 화살표, 매도는 봉 위 화살표(수익 빨강, 손실 파랑). 매매가 많은 상위 종목만 들어 있습니다.</p>
+  </section>
+</div>
+
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+{
+const C = {SPY:'#8d96a1', s1:'#5ac8fa', s2:'#ff9f43', s3:'#b48cff', s4:'#34c77b', s5a:'#ffd24a'};
+const ORDER = ['SPY','s1','s2','s3','s4','s5a'];
+const SNAME = {s2:'2 모멘텀', s3:'3 기술적', s4:'4 버핏', s5a:'5-A 통합'};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct = (x, d=1) => x == null || isNaN(x) ? '-' : (x*100).toFixed(d) + '%';
+const usd = x => '$' + Math.round(x).toLocaleString('en-US');
+const base = {autoSize:true, layout:{background:{color:'#151a20'}, textColor:'#8d96a1', fontFamily:'Inter Tight, sans-serif'},
+  grid:{vertLines:{color:'#1c222a'}, horzLines:{color:'#1c222a'}}, timeScale:{borderColor:'#252b34'},
+  rightPriceScale:{borderColor:'#252b34'}, crosshair:{mode:0}, localization:{locale:'ko-KR'}};
+let D, on = {}, i0 = 0, mainChart, ddChart, eqSeries = {}, ddSeries = {};
+
+function stats(arr, from) {
+  const v = arr.slice(from).map((x, i) => [x, D.dates[from + i]]).filter(p => p[0] != null);
+  if (v.length < 2) return {};
+  const yrs = (new Date(v.at(-1)[1]) - new Date(v[0][1])) / 3.15576e10;
+  let peak = -Infinity, mdd = 0, rs = [];
+  v.forEach((p, i) => { peak = Math.max(peak, p[0]); mdd = Math.min(mdd, p[0]/peak - 1); if (i) rs.push(p[0]/v[i-1][0] - 1); });
+  const m = rs.reduce((a, b) => a + b, 0) / rs.length, sd = Math.sqrt(rs.reduce((a, b) => a + (b-m)**2, 0) / rs.length);
+  return {tot: v.at(-1)[0]/v[0][0] - 1, cagr: (v.at(-1)[0]/v[0][0]) ** (1/yrs) - 1, mdd, sharpe: sd ? m/sd*Math.sqrt(252) : 0, fin: v.at(-1)[0]/v[0][0]};
+}
+
+function drawEq() {
+  for (const k of ORDER) {
+    if (!eqSeries[k]) continue;
+    const e = D.equity[k], b = e[i0] ?? e.find(x => x != null);
+    const pts = [], dd = []; let peak = -Infinity;
+    for (let i = i0; i < D.dates.length; i++) {
+      if (e[i] == null) continue;
+      const val = e[i] / b * 100; peak = Math.max(peak, val);
+      pts.push({time: D.dates[i], value: val}); dd.push({time: D.dates[i], value: (val/peak - 1) * 100});
+    }
+    eqSeries[k].setData(pts); ddSeries[k].setData(dd);
+    eqSeries[k].applyOptions({visible: on[k]}); ddSeries[k].applyOptions({visible: on[k]});
+  }
+  mainChart.timeScale().fitContent(); ddChart.timeScale().fitContent();
+  const rows = ORDER.filter(k => D.results[k]).map(k => {
+    const r = D.results[k], s = stats(D.equity[k], i0), full = i0 === 0;
+    return `<tr class="row${on[k] ? '' : ' off'}" data-k="${k}"><td><span class="sw" style="background:${C[k]}"></span>${esc(r.label)}</td>
+      <td class="n ${s.cagr >= 0 ? 'pos' : 'neg'}">${pct(s.cagr)}</td><td class="n">${pct(s.tot, 0)}</td>
+      <td class="n neg">${pct(s.mdd)}</td><td class="n">${s.sharpe?.toFixed(2) ?? '-'}</td>
+      <td class="n">${full ? usd(r.final) : usd(D.capital * s.fin)}</td>
+      <td class="n">${r.trades ?? '-'}</td><td class="n">${r.win_rate != null ? pct(r.win_rate, 0) : '-'}</td></tr>`;
+  }).join('');
+  $('stats').innerHTML = `<thead><tr><th>전략</th><th class="n">연복리</th><th class="n">총수익</th><th class="n">최대낙폭</th><th class="n">샤프</th><th class="n">최종(시작 ${usd(D.capital)})</th><th class="n">매매 수(전체)</th><th class="n">승률(전체)</th></tr></thead><tbody>${rows}</tbody>`;
+  $('stats').querySelectorAll('tr.row').forEach(tr => tr.onclick = () => { on[tr.dataset.k] = !on[tr.dataset.k]; drawEq(); });
+}
+
+function initEq() {
+  mainChart = LightweightCharts.createChart($('main'), {...base, rightPriceScale:{...base.rightPriceScale, mode:1}});
+  ddChart = LightweightCharts.createChart($('dd'), {...base, timeScale:{...base.timeScale, visible:false}});
+  for (const k of ORDER) {
+    if (!D.equity[k]) continue;
+    on[k] = true;
+    const w = k === 's5a' ? 2.5 : k === 'SPY' ? 1.5 : 1.6;
+    eqSeries[k] = mainChart.addLineSeries({color:C[k], lineWidth:w, lineStyle: k === 'SPY' ? 2 : 0, priceLineVisible:false, lastValueVisible:true, title:''});
+    ddSeries[k] = ddChart.addLineSeries({color:C[k], lineWidth:1, priceLineVisible:false, lastValueVisible:false});
+  }
+  let sync = false;
+  const link = (a, b) => a.timeScale().subscribeVisibleLogicalRangeChange(r => { if (sync || !r) return; sync = true; b.timeScale().setVisibleLogicalRange(r); sync = false; });
+  link(mainChart, ddChart); link(ddChart, mainChart);
+  mainChart.subscribeCrosshairMove(p => {
+    if (!p.time) { $('eqLegend').textContent = ''; return; }
+    $('eqLegend').innerHTML = `<span class="num">${esc(p.time)}</span>` + ORDER.filter(k => on[k] && eqSeries[k]).map(k => {
+      const d = p.seriesData.get(eqSeries[k]); return d ? `<span><span class="sw" style="background:${C[k]}"></span><b class="num">${d.value.toFixed(0)}</b></span>` : '';
+    }).join('');
+  });
+  const idx = d => Math.max(0, D.dates.findIndex(x => x >= d));
+  const last = D.dates.at(-1), y3 = String(+last.slice(0, 4) - 3) + last.slice(4);
+  const R = [['전체', 0], ['2008 금융위기~', idx('2007-10-01')], ['2010.6~ (재무 있음)', idx('2010-06-01')], ['2020~', idx('2020-01-01')], ['최근 3년', idx(y3)]];
+  $('ranges').innerHTML = R.map((r, i) => `<button data-i="${r[1]}" aria-pressed="${i === 0}">${r[0]}</button>`).join('');
+  $('ranges').querySelectorAll('button').forEach(b => b.onclick = () => {
+    i0 = +b.dataset.i; $('ranges').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); drawEq();
+  });
+  drawEq();
+}
+
+let cChart, cSeries, vSeries, maS = [], curT, curK = 's5a', cache = {};
+function sma(bars, n) { const out = []; let s = 0; bars.forEach((b, i) => { s += b[4]; if (i >= n) s -= bars[i-n][4]; if (i >= n-1) out.push({time:b[0], value:s/n}); }); return out; }
+
+async function loadTicker(t) {
+  curT = t;
+  if (!cache[t]) { const r = await fetch('px/' + encodeURIComponent(t) + '.json'); cache[t] = await r.json(); }
+  if (curT !== t) return;
+  const {bars, marks} = cache[t];
+  cSeries.setData(bars.map(b => ({time:b[0], open:b[1], high:b[2], low:b[3], close:b[4]})));
+  vSeries.setData(bars.map(b => ({time:b[0], value:b[5], color: b[4] >= b[1] ? 'rgba(240,68,82,.35)' : 'rgba(61,139,255,.35)'})));
+  [20, 60, 120].forEach((n, i) => maS[i].setData(sma(bars, n)));
+  const avail = Object.keys(marks);
+  if (!marks[curK]) curK = ['s5a','s4','s2','s3'].find(k => marks[k]) || curK;
+  $('stratSeg').innerHTML = ['s5a','s4','s2','s3'].map(k => `<button data-k="${k}" aria-pressed="${k === curK}" ${avail.includes(k) ? '' : 'disabled style="opacity:.35"'}>${SNAME[k]}</button>`).join('');
+  $('stratSeg').querySelectorAll('button:not([disabled])').forEach(b => b.onclick = () => { curK = b.dataset.k; loadTicker(curT); });
+  const have = new Set(bars.map(b => b[0])), tr = (marks[curK] || []).filter(m => have.has(m[0]));
+  cSeries.setMarkers(tr.map(m => m[1] === 'B'
+    ? {time:m[0], position:'belowBar', color:'#ffd24a', shape:'arrowUp', size:1}
+    : {time:m[0], position:'aboveBar', color: m[4] >= 0 ? '#f04452' : '#3d8bff', shape:'arrowDown', size:1}));
+  cChart.timeScale().fitContent();
+  const sells = tr.filter(m => m[1] === 'S'), pnl = sells.reduce((a, m) => a + (m[4] || 0), 0), wins = sells.filter(m => m[4] > 0).length;
+  $('trSum').innerHTML = `<span><b>${esc(t)}</b> ${SNAME[curK] || ''}</span><span>매매 <b class="num">${tr.length}</b>회</span><span>매도 승률 <b class="num">${sells.length ? Math.round(wins/sells.length*100) : 0}%</b></span><span>실현손익 <b class="num ${pnl >= 0 ? 'pos' : 'neg'}">${pnl >= 0 ? '+' : ''}${usd(pnl).replace('$-', '-$')}</b></span>`;
+  $('trades').innerHTML = `<thead><tr><th>날짜</th><th>구분</th><th class="n">체결가</th><th class="n">손익</th><th>사유</th></tr></thead><tbody>` +
+    tr.slice().reverse().map(m => `<tr><td class="num">${esc(m[0])}</td><td class="${m[1] === 'B' ? 'pos' : 'neg'}">${m[1] === 'B' ? '매수' : '매도'}</td><td class="n">${(+m[2]).toFixed(2)}</td><td class="n ${m[4] > 0 ? 'pos' : m[4] < 0 ? 'neg' : ''}">${m[1] === 'S' ? (m[4] >= 0 ? '+' : '') + (+m[4]).toFixed(0) : ''}</td><td>${esc(m[3])}</td></tr>`).join('') + '</tbody>';
+}
+
+function initSt() {
+  cChart = LightweightCharts.createChart($('candle'), base);
+  cSeries = cChart.addCandlestickSeries({upColor:'#f04452', downColor:'#3d8bff', borderVisible:false, wickUpColor:'#f04452', wickDownColor:'#3d8bff'});
+  vSeries = cChart.addHistogramSeries({priceScaleId:'vol', priceFormat:{type:'volume'}, priceLineVisible:false, lastValueVisible:false});
+  cChart.priceScale('vol').applyOptions({scaleMargins:{top:.82, bottom:0}});
+  cChart.priceScale('right').applyOptions({scaleMargins:{top:.06, bottom:.22}});
+  maS = ['#ffd24a', '#34c77b', '#b48cff'].map(c => cChart.addLineSeries({color:c, lineWidth:1, priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false}));
+  cChart.subscribeCrosshairMove(p => {
+    const d = p.time && p.seriesData.get(cSeries);
+    $('stLegend').innerHTML = d ? `<span class="num">${esc(p.time)}</span><span>시 <b class="num">${d.open.toFixed(2)}</b></span><span>고 <b class="num">${d.high.toFixed(2)}</b></span><span>저 <b class="num">${d.low.toFixed(2)}</b></span><span>종 <b class="num ${d.close >= d.open ? 'pos' : 'neg'}">${d.close.toFixed(2)}</b></span>` : '<span>MA <b style="color:#ffd24a">20</b> <b style="color:#34c77b">60</b> <b style="color:#b48cff">120</b></span>';
+  });
+  $('tk').innerHTML = D.stocks.map(s => `<option value="${esc(s.t)}">${esc(s.t)}  (${s.n}회${s.src === 'tiingo' ? ', 상장폐지 ' + esc(s.last.slice(0, 4)) : ''})</option>`).join('');
+  $('tk').onchange = () => loadTicker($('tk').value);
+  if (D.stocks.length) loadTicker(D.stocks[0].t);
+}
+
+let stInit = false;
+function show(eq) {
+  $('vEq').hidden = !eq; $('vSt').hidden = eq;
+  $('tabEq').setAttribute('aria-pressed', eq); $('tabSt').setAttribute('aria-pressed', !eq);
+  if (!eq && !stInit) { stInit = true; initSt(); }
+  location.hash = eq ? '' : 'stocks';
+}
+$('tabEq').onclick = () => show(true); $('tabSt').onclick = () => show(false);
+
+fetch('data.json').then(r => r.json()).then(d => {
+  D = d; $('loading').hidden = true;
+  const cv = D.coverage || {};
+  $('sub').textContent = `${D.start} ~ ${D.end}, 시작 ${usd(D.capital)} (300만 원), 과거 S&P500 ${cv.stocks_total ?? '-'}종목 중 가격 ${cv.stocks_with_prices ?? '-'}개 (${pct(cv.stock_price_coverage, 0)}), 결과 ${D.tag}`;
+  $('vEq').hidden = false; initEq();
+  if (location.hash === '#stocks') show(false);
+}).catch(e => { $('loading').textContent = '결과 파일을 읽지 못했습니다: ' + e; });
+}
+</script>
