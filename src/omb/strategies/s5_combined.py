@@ -4,7 +4,7 @@
 무엇을: 버핏 품질 통과 + 독점력(매출총이익률, 영업이익률 안정성, ROIC) + 단순함(영업권 비중 낮음)
 지금 강한지: 12-1개월 모멘텀, 섹터 강도
 몇 %: 효율적 투자선 (0.5/N ~ 2/N)
-언제: 3번 분할매수 / 기술 점수 -2 이하에 1/3 분할매도 / 펀더멘털 붕괴 또는 평균가 -15%면 전량 매도
+언제: 3번 분할매수 / 펀더멘털 붕괴, 후보 이탈 또는 평균가 -15%면 전량 매도 (v2: 기술적 분할매도 끔)
 v2 선정: 버핏 점수 상위 30개 중 12-1개월 모멘텀 상위 (config selection: blend 면 v1 합산 점수)
 5-B 는 같은 규칙 + Claude 10-K 평가 (가상매매 전용, 백테스트 제외).
 """
@@ -132,7 +132,7 @@ class OwnerCombined(Strategy):
                 self.cooldown[t] = i + c["rebuy_cooldown_days"]
                 self.state.pop(t, None)
                 continue
-            if s == s and s is not None and s <= c.get("sell_score", self.cfg["s3_technical"]["sell_score"]) and i - st["last_sell"] >= c["sell_cooldown_days"]:
+            if c.get("tech_sell", True) and s == s and s is not None and s <= c.get("sell_score", self.cfg["s3_technical"]["sell_score"]) and i - st["last_sell"] >= c["sell_cooldown_days"]:
                 orders.append(Order("sell_shares", t, acct.shares[t] * c["partial_sell"],
                                     reason=f"기술적 매도 신호 (점수 {s:.1f}): 1/3 분할매도"))
                 st["last_sell"] = i
