@@ -11,4 +11,7 @@ if grep -q "^KIS_APP_KEY=" .env 2>/dev/null; then
 else
   echo "한투 키 없음: 건너뜀"
 fi
+if grep -q "^KIS_ALLOW_REAL=1" .env 2>/dev/null; then
+  $PY -u -m omb.cli kis-live --send    # config live.enabled 가 false 면 계획만 출력
+fi
 [ -d /var/www/omb ] && OMB_SITE=/var/www/omb/site $PY -u -m omb.site   # 한투 주문 결과를 사이트에 반영

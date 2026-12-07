@@ -77,6 +77,11 @@ def cmd_kis_paper(a, cfg):
     paper_kis.run(cfg, a.strategy, send=a.send)
 
 
+def cmd_kis_live(a, cfg):
+    from . import live
+    live.run(cfg, send=a.send)
+
+
 def cmd_backtest(a, cfg):
     from .backtest import run
     keys = a.only.split(",") if a.only else None
@@ -109,10 +114,12 @@ def main():
     k = sub.add_parser("kis-paper", help="한투 모의계좌를 전략 목표 비중에 맞추기 (기본: 계획만)")
     k.add_argument("--strategy", default="s5a")
     k.add_argument("--send", action="store_true", help="실제로 모의투자 주문 전송")
+    lv = sub.add_parser("kis-live", help="실전: 검증 통과 상위 전략을 한투 실계좌로 (기본: 계획만, 잠금 4개)")
+    lv.add_argument("--send", action="store_true")
     a = p.parse_args()
     cfg = load_config(a.config)
     {"fetch": cmd_fetch, "backtest": cmd_backtest, "update": cmd_update,
-     "kis-check": cmd_kis_check, "kis-paper": cmd_kis_paper}[a.cmd](a, cfg)
+     "kis-check": cmd_kis_check, "kis-paper": cmd_kis_paper, "kis-live": cmd_kis_live}[a.cmd](a, cfg)
 
 
 if __name__ == "__main__":

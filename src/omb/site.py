@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import metrics, viewer
+from . import metrics, verify, viewer
 from .backtest import run_strategy
 from .config import DATA, load_config
 from .market import Market
@@ -27,6 +27,7 @@ from .strategies import ALL
 ROOT = Path(__file__).resolve().parents[2]
 PAPER_START = DATA / "paper_start.txt"
 KIS_SNAPSHOT = DATA / "kis_snapshot.json"
+VERIFY = DATA / "verify.json"   # 실전 선정(live.py)이 읽음
 KEY = "s5a"
 
 
@@ -145,6 +146,17 @@ def build(out: Path | None = None, log=print) -> Path:
     pj = paper(cfg, base=mkt)
     pj["built"] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     (tmp / "paper.json").write_text(json.dumps(pj, ensure_ascii=False))
+    # 실전 투입 검증 (사이트와 실전 선정이 같은 판정 사용)
+    past = {}
+    if tag:
+        eqdf = pd.read_csv(ROOT / "reports" / tag / "equity.csv", index_col=0, parse_dates=True)
+        past = verify.past_metrics(eqdf)
+    rows = verify.judge(past, pj, cfg.get("live", {}).get("min_paper_days", 60))
+    vj = {"rows": rows, "past_from": verify.PAST_FROM, "report": tag,
+          "live": {"enabled": bool(cfg.get("live", {}).get("enabled")),
+                   "picks": verify.live_picks(rows, cfg.get("live", {}).get("max_strategies", 2))}}
+    (tmp / "verify.json").write_text(json.dumps(vj, ensure_ascii=False))
+    VERIFY.write_text(json.dumps(vj, ensure_ascii=False))
     if out.exists():
         shutil.rmtree(out)
     tmp.rename(out)          # 다 만든 뒤 한 번에 교체 (보는 중 깨지지 않게)

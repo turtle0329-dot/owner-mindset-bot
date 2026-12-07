@@ -1,0 +1,88 @@
+"""실전 투입 검증: 전략마다 판정 (실전 후보 / 검증 중 / 보류).
+
+과거 수치는 2010-06 이후만 사용 (4번, 5번이 재무 자료 부족으로 2005~2009년엔 SPY 만 들고 있었으므로 공정하게).
+실전 후보 조건 (모두 만족):
+  1) 가상 운용 min_days(60) 거래일 이상
+  2) 가상 수익이 SPY 보다 2%p 넘게 뒤지지 않음
+  3) 과거 최대낙폭이 -40% 보다 작음
+  4) 2010년 이후 SPY 를 이긴 해가 절반 이상, 또는 샤프가 SPY 이상 (방어형)
+"""
+from __future__ import annotations
+
+import pandas as pd
+
+from . import metrics
+
+PAST_FROM = "2010-06-01"
+NAMES = {
+    "s1": ("1 자산배분", "ETF 7개(주식, 채권, 금, 원자재) 비중을 위험 대비 수익이 가장 좋게 맞추고 매달 조정"),
+    "s2": ("2 모멘텀", "대형주 50개 중 최근 1년 많이 오른 5개, 매달 교체. 하락장 방어 없음 (고위험)"),
+    "s3": ("3 기술적", "대형주 50개를 차트 신호 점수로 최대 10개 매매"),
+    "s4": ("4 버핏", "꾸준히 돈 잘 벌고 싼 우량주 10개, 순위가 크게 밀릴 때만 교체"),
+    "s5a": ("5 우량+모멘텀", "버핏 조건 상위 30개 중 상승세 12개, 시장 나쁘면 주식 비중 축소, -10% 손절, +20% 익절"),
+    "SPY": ("SPY", "S&P500 지수 단순 보유 (기준)"),
+}
+
+
+def past_metrics(equity: pd.DataFrame) -> dict:
+    out = {}
+    e = equity.loc[PAST_FROM:]
+    spy_y = None
+    for k in e.columns:
+        s = e[k].dropna()
+        if len(s) < 2:
+            continue
+        m = metrics.summary(s)
+        out[k] = {"cagr": m["cagr"], "mdd": m["mdd"], "sharpe": m["sharpe"], "yearly": m.get("yearly", {})}
+    spy_y = out.get("SPY", {}).get("yearly", {})
+    for k, m in out.items():
+        ys = [y for y in m["yearly"] if y in spy_y]
+        m["beat"] = sum(m["yearly"][y] > spy_y[y] for y in ys)
+        m["years"] = len(ys)
+    return out
+
+
+def judge(past: dict, paper: dict | None, min_days: int = 60) -> list[dict]:
+    allp = (paper or {}).get("all") or {}
+    days = len((paper or {}).get("dates") or [])
+    spy_p, spy_b = allp.get("SPY"), past.get("SPY")
+    rows = []
+    for k in ["s1", "s2", "s3", "s4", "s5a", "SPY"]:
+        b, p = past.get(k), allp.get(k)
+        r = {"k": k, "name": NAMES[k][0], "desc": NAMES[k][1],
+             "pret": p.get("ret") if p else None, "pmdd": p.get("mdd") if p else None,
+             "cagr": b["cagr"] if b else None, "mdd": b["mdd"] if b else None, "sharpe": b["sharpe"] if b else None,
+             "beat": b.get("beat") if b else None, "years": b.get("years") if b else None, "days": days}
+        if k == "SPY":
+            r["verdict"], r["why"] = "기준", ""
+            rows.append(r)
+            continue
+        fail, notes = [], []
+        if spy_p and r["pret"] is not None and r["pret"] < spy_p["ret"] - 0.02:
+            fail.append("가상 수익이 SPY보다 2%p 넘게 낮음")
+        if r["mdd"] is not None and r["mdd"] <= -0.40:
+            fail.append(f"과거 최대낙폭 {r['mdd']:.0%}")
+        if b and r["years"]:
+            defensive = spy_b is not None and r["sharpe"] >= spy_b["sharpe"]
+            if r["beat"] / r["years"] < 0.5:
+                if defensive:
+                    notes.append("방어형")
+                else:
+                    fail.append(f"SPY 이긴 해 {r['beat']}/{r['years']}, 샤프 {r['sharpe']:.2f} < SPY {spy_b['sharpe']:.2f}")
+        if fail:
+            r["verdict"] = "보류"
+        elif days < min_days:
+            r["verdict"] = "검증 중"
+            notes.insert(0, f"가상 운용 {days}/{min_days}일")
+        else:
+            r["verdict"] = "실전 후보"
+        r["why"] = ", ".join(fail or notes)
+        rows.append(r)
+    return rows
+
+
+def live_picks(rows: list[dict], n: int) -> list[str]:
+    """실전 후보 중 가상 수익 높은 순으로 n 개."""
+    c = [r for r in rows if r["verdict"] == "실전 후보"]
+    c.sort(key=lambda r: (r["pret"] if r["pret"] is not None else -9), reverse=True)
+    return [r["k"] for r in c[:n]]

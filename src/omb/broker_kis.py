@@ -5,7 +5,9 @@
   KIS_APP_SECRET=모의투자 앱시크리트
   KIS_ACCOUNT=12345678-01        # 모의투자 계좌 (앞 8자리-뒤 2자리)
 
-실전 계좌는 막아 둠 (가상매매 원칙). 규격: github.com/koreainvestment/open-trading-api
+실전 계좌 (mode="real"): KIS_REAL_APP_KEY / KIS_REAL_APP_SECRET / KIS_REAL_ACCOUNT 와
+KIS_ALLOW_REAL=1 이 모두 있어야 열림 (config live.enabled 는 live.py 에서 한 번 더 확인).
+규격: github.com/koreainvestment/open-trading-api
 """
 from __future__ import annotations
 
@@ -20,7 +22,13 @@ import requests
 from .config import DATA
 
 PAPER_URL = "https://openapivts.koreainvestment.com:29443"
+REAL_URL = "https://openapi.koreainvestment.com:9443"
 TOKEN_FILE = DATA / "kis_token.json"
+# 모의 / 실전 TR ID (해외주식 미국)
+TR = {"paper": {"bal": "VTTS3012R", "ps": "VTTS3007R", "buy": "VTTT1002U", "sell": "VTTT1001U"},
+      "real": {"bal": "TTTS3012R", "ps": "TTTS3007R", "buy": "TTTT1002U", "sell": "TTTT1006U"}}
+ENV = {"paper": ("KIS_APP_KEY", "KIS_APP_SECRET", "KIS_ACCOUNT"),
+       "real": ("KIS_REAL_APP_KEY", "KIS_REAL_APP_SECRET", "KIS_REAL_ACCOUNT")}
 EXCG_FILE = DATA / "kis_exchange.json"
 PRICE_EXCD = {"NASD": "NAS", "NYSE": "NYS", "AMEX": "AMS"}   # 주문/잔고 코드 -> 시세 코드
 
@@ -29,8 +37,9 @@ class KISError(RuntimeError):
     pass
 
 
-def configured() -> bool:
-    return all(os.environ.get(k) for k in ("KIS_APP_KEY", "KIS_APP_SECRET", "KIS_ACCOUNT"))
+def configured(mode: str = "paper") -> bool:
+    ok = all(os.environ.get(k) for k in ENV[mode])
+    return ok and (mode == "paper" or os.environ.get("KIS_ALLOW_REAL") == "1")
 
 
 def kis_symbol(t: str) -> str:
@@ -38,16 +47,20 @@ def kis_symbol(t: str) -> str:
 
 
 class KIS:
-    def __init__(self, min_interval: float = 0.6):
-        if not configured():
-            raise KISError(".env 에 KIS_APP_KEY, KIS_APP_SECRET, KIS_ACCOUNT 가 필요합니다 (모의투자용)")
-        self.key = os.environ["KIS_APP_KEY"]
-        self.secret = os.environ["KIS_APP_SECRET"]
-        acct = os.environ["KIS_ACCOUNT"].replace("-", "")
+    def __init__(self, min_interval: float = 0.6, mode: str = "paper"):
+        if mode not in TR:
+            raise KISError("mode 는 paper 또는 real")
+        if not configured(mode):
+            raise KISError(f".env 에 {', '.join(ENV[mode])} 가 필요합니다" + (" + KIS_ALLOW_REAL=1" if mode == "real" else " (모의투자용)"))
+        self.mode, self.tr = mode, TR[mode]
+        self.key = os.environ[ENV[mode][0]]
+        self.secret = os.environ[ENV[mode][1]]
+        acct = os.environ[ENV[mode][2]].replace("-", "")
         if len(acct) != 10:
             raise KISError("KIS_ACCOUNT 는 12345678-01 형식 (10자리)")
         self.cano, self.prdt = acct[:8], acct[8:]
-        self.url = PAPER_URL
+        self.url = PAPER_URL if mode == "paper" else REAL_URL
+        self.token_file = TOKEN_FILE if mode == "paper" else TOKEN_FILE.with_name("kis_token_real.json")
         self.min_interval = min_interval    # 모의투자 서버 초당 2건 제한
         self._last = 0.0
         self.s = requests.Session()
@@ -56,8 +69,8 @@ class KIS:
 
     # ---------- 공통 ----------
     def _token(self) -> str:
-        if TOKEN_FILE.exists():
-            d = json.loads(TOKEN_FILE.read_text())
+        if self.token_file.exists():
+            d = json.loads(self.token_file.read_text())
             if d.get("app") == self.key[:6] and datetime.fromisoformat(d["expires"]) > datetime.now() + timedelta(minutes=30):
                 return d["token"]
         r = requests.post(f"{self.url}/oauth2/tokenP", timeout=20, headers={"content-type": "application/json"},
@@ -66,9 +79,9 @@ class KIS:
             raise KISError(f"토큰 발급 실패 {r.status_code}: {r.text[:200]}")
         j = r.json()
         exp = datetime.strptime(j["access_token_token_expired"], "%Y-%m-%d %H:%M:%S")
-        TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)
-        TOKEN_FILE.write_text(json.dumps({"app": self.key[:6], "token": j["access_token"], "expires": exp.isoformat()}))
-        os.chmod(TOKEN_FILE, 0o600)
+        self.token_file.parent.mkdir(parents=True, exist_ok=True)
+        self.token_file.write_text(json.dumps({"app": self.key[:6], "token": j["access_token"], "expires": exp.isoformat()}))
+        os.chmod(self.token_file, 0o600)
         return j["access_token"]
 
     def _call(self, method: str, path: str, tr_id: str, params: dict) -> dict:
@@ -112,7 +125,7 @@ class KIS:
     def holdings(self) -> dict[str, dict]:
         out: dict[str, dict] = {}
         for ex in PRICE_EXCD:
-            j = self._call("GET", "/uapi/overseas-stock/v1/trading/inquire-balance", "VTTS3012R",
+            j = self._call("GET", "/uapi/overseas-stock/v1/trading/inquire-balance", self.tr["bal"],
                            {"CANO": self.cano, "ACNT_PRDT_CD": self.prdt, "OVRS_EXCG_CD": ex, "TR_CRCY_CD": "USD",
                             "CTX_AREA_FK200": "", "CTX_AREA_NK200": ""})
             for row in j.get("output1") or []:
@@ -128,7 +141,7 @@ class KIS:
     def cash(self, ref: str = "AAPL") -> float:
         """주문 가능 달러 (모의투자). 기준 종목 가격으로 조회."""
         p = self.price(ref)
-        j = self._call("GET", "/uapi/overseas-stock/v1/trading/inquire-psamount", "VTTS3007R",
+        j = self._call("GET", "/uapi/overseas-stock/v1/trading/inquire-psamount", self.tr["ps"],
                        {"CANO": self.cano, "ACNT_PRDT_CD": self.prdt, "OVRS_EXCG_CD": p[1] if p else "NASD",
                         "OVRS_ORD_UNPR": f"{p[0] if p else 100:.2f}", "ITEM_CD": kis_symbol(ref)})
         o = j.get("output") or {}
@@ -138,7 +151,7 @@ class KIS:
     def order(self, t: str, side: str, qty: int, limit: float, excg: str) -> dict:
         if qty <= 0:
             raise KISError("수량 0")
-        tr = "VTTT1002U" if side == "BUY" else "VTTT1001U"
+        tr = self.tr["buy"] if side == "BUY" else self.tr["sell"]
         j = self._call("POST", "/uapi/overseas-stock/v1/trading/order", tr, {
             "CANO": self.cano, "ACNT_PRDT_CD": self.prdt, "OVRS_EXCG_CD": excg, "PDNO": kis_symbol(t),
             "ORD_QTY": str(int(qty)), "OVRS_ORD_UNPR": f"{limit:.2f}", "CTAC_TLNO": "", "MGCO_APTM_ODNO": "",
@@ -147,9 +160,12 @@ class KIS:
 
 
 def plan_orders(weights: dict[str, float], holdings: dict[str, float], prices: dict[str, float],
-                cash: float, band: float = 0.2, min_usd: float = 50.0) -> list[dict]:
-    """목표 비중 -> 주문 목록 (매도 먼저). 목표와 차이가 목표의 band(20%) 미만이면 그대로 둠."""
+                cash: float, band: float = 0.2, min_usd: float = 50.0, budget: float | None = None) -> list[dict]:
+    """목표 비중 -> 주문 목록 (매도 먼저). 목표와 차이가 목표의 band(20%) 미만이면 그대로 둠.
+    budget: 운용 금액 상한 (실전: 계좌에 돈이 더 있어도 이 금액 기준으로만 비중 계산)."""
     equity = cash + sum(holdings.get(t, 0) * prices.get(t, 0) for t in holdings)
+    if budget is not None:
+        equity = min(equity, budget)
     out = []
     for t in sorted(set(weights) | set(holdings)):
         px = prices.get(t)

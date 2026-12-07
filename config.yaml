@@ -17,6 +17,7 @@ s1_frontier:
   assets: [SPY, QQQ, TLT, IEF, GLD, DBC, SHY]
   lookback_days: 756    # 3년
   reoptimize_months: 12 # 비중은 1년마다 다시 계산
+  min_days: 252         # 1년치 가격만 있어도 시작 (v1: 3년치 필요해 2005~2006 쉬었음)
   rebalance: monthly
 
 s2_momentum:
@@ -29,7 +30,7 @@ s3_technical:
   top_by_size: 50
   max_positions: 10
   buy_score: 4
-  sell_score: 0
+  sell_score: -2        # v2: 0 이면 매매 과다 (6,443회 -> 1,524회, 연복리 4.4% -> 9.8%)
 
 s4_buffett:
   picks: 10
@@ -56,5 +57,12 @@ s5_combined:
   rebuy_cooldown_days: 21
   weight_min_mult: 0.5  # 효율적 투자선 비중 범위 0.5/N ~ 2/N
   weight_max_mult: 2.0
+
+live:                  # 실전 (한투 실계좌). 기본 꺼짐: 켜려면 enabled: true + 서버 .env 에 KIS_ALLOW_REAL=1
+  enabled: false
+  max_strategies: 2      # 실전 후보 중 가상 수익 상위 몇 개
+  capital_krw: 3000000   # 실전에 쓸 최대 금액 (계좌에 돈이 더 있어도 이 금액만 운용)
+  min_paper_days: 60     # 가상 운용 최소 거래일
+  max_order_share: 0.4   # 주문 1건이 운용 금액의 40% 넘으면 중단
 
 sec_user_agent: "OwnerMindsetBot/0.1 (personal research)"

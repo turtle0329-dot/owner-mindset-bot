@@ -7,7 +7,7 @@ from .base import Strategy, rebalance_to
 
 class FrontierAllocation(Strategy):
     key = "s1"
-    label = "1 효율적 투자선 자산배분"
+    label = "1 자산배분"
 
     def __init__(self, cfg):
         super().__init__(cfg)
@@ -24,7 +24,7 @@ class FrontierAllocation(Strategy):
             lb = self.c["lookback_days"]
             assets = [a for a in self.c["assets"] if a in mkt.col]
             win = mkt.close[assets].iloc[max(0, i - lb):i + 1]
-            win = win.loc[:, win.notna().sum() >= lb * 0.9]
+            win = win.loc[:, win.notna().sum() >= min(lb * 0.9, self.c.get("min_days", lb * 0.9))]
             rets = win.pct_change(fill_method=None).dropna(how="all")
             self.weights = max_sharpe(rets)
             self.last_opt = date
