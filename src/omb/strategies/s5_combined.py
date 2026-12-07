@@ -4,7 +4,7 @@
 무엇을: 버핏 품질 통과 + 독점력(매출총이익률, 영업이익률 안정성, ROIC) + 단순함(영업권 비중 낮음)
 지금 강한지: 12-1개월 모멘텀, 섹터 강도
 몇 %: 효율적 투자선 (0.5/N ~ 2/N)
-언제: 3번 분할매수 / 펀더멘털 붕괴, 후보 이탈 또는 평균가 -15%면 전량 매도 (v2: 기술적 분할매도 끔)
+언제: 3번 분할매수 / 평균가 +20% 익절, -10% 손절, 펀더멘털 붕괴, 후보 이탈이면 전량 매도 (v2: 기술적 분할매도 끔)
 v2 선정: 버핏 점수 상위 30개 중 12-1개월 모멘텀 상위 (config selection: blend 면 v1 합산 점수)
 5-B 는 같은 규칙 + Claude 10-K 평가 (가상매매 전용, 백테스트 제외).
 """
@@ -131,6 +131,17 @@ class OwnerCombined(Strategy):
                 orders.append(Order("sell_all", t, reason=f"손절: 평균가 대비 {px / avg - 1:.1%}"))
                 self.cooldown[t] = i + c["rebuy_cooldown_days"]
                 self.state.pop(t, None)
+                continue
+            tp = c.get("take_profit")
+            if tp and px >= avg * (1 + tp):
+                frac = c.get("take_profit_frac", 1.0)
+                if frac >= 1.0:
+                    orders.append(Order("sell_all", t, reason=f"익절: 평균가 대비 +{px / avg - 1:.1%}"))
+                    self.cooldown[t] = i + c["rebuy_cooldown_days"]
+                    self.state.pop(t, None)
+                else:
+                    orders.append(Order("sell_shares", t, acct.shares[t] * frac, reason=f"분할 익절 {frac:.0%}: +{px / avg - 1:.1%}"))
+                    st["last_sell"] = i
                 continue
             if c.get("tech_sell", True) and s == s and s is not None and s <= c.get("sell_score", self.cfg["s3_technical"]["sell_score"]) and i - st["last_sell"] >= c["sell_cooldown_days"]:
                 orders.append(Order("sell_shares", t, acct.shares[t] * c["partial_sell"],
