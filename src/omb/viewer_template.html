@@ -79,10 +79,10 @@ h1{font-size:22px}
     <div class="row"><div class="mut" id="rkSub">불러오는 중</div>
       <div class="seg"><button id="sR" aria-pressed="true">수익순</button><button id="sD" aria-pressed="false">손실 적은 순</button></div></div>
     <div class="scroll"><table class="vt" id="rk"></table></div>
-    <p class="note">실전 후보: 가상 운용 60거래일 이상, 가상 수익이 SPY보다 2%p 넘게 뒤지지 않음, 과거 최대낙폭 -40%보다 작음, 2010년 이후 SPY를 이긴 해가 절반 이상이거나 샤프가 SPY 이상(방어형). 과거 수치는 2010년 6월 이후(모든 전략이 실제 운용한 기간)이고, 같은 자료로 맞춘 결과라 실전에서는 낮아질 수 있습니다. <span id="liveNote"></span></p>
+    <p class="note">실전 후보: 가상 운용 60거래일 이상, 가상 수익이 SPY보다 2%p 넘게 뒤지지 않음, 백테스트 최대낙폭 -40%보다 작음, 2010년 이후 SPY를 이긴 해가 절반 이상이거나 샤프가 SPY 이상(방어형). 백테스트 수치는 2010년 6월 이후(모든 전략이 실제 운용한 기간)이고, 같은 자료로 맞춘 결과라 실전에서는 낮아질 수 있습니다. <span id="liveNote"></span></p>
 
     <div class="row" style="margin-top:30px"><h2 style="margin:0">평가금액</h2>
-      <div class="seg"><button id="cPast" aria-pressed="true">과거 20년</button><button id="cLive" aria-pressed="false">가상 운용</button></div></div>
+      <div class="seg"><button id="cPast" aria-pressed="true">백테스트</button><button id="cLive" aria-pressed="false">가상 운용</button></div></div>
     <div id="chart"></div>
     <p class="note" id="chNote"></p>
   </section>
@@ -90,9 +90,9 @@ h1{font-size:22px}
   <section id="vToday" hidden>
     <p class="mut" id="tdSub"></p>
     <div class="cols">
-      <div><h2>5-A 목표 비중</h2><div id="wl"></div></div>
+      <div><h2>우량+모멘텀 목표 비중</h2><div id="wl"></div></div>
       <div><h2>다음 장 주문</h2><div id="ol"></div>
-        <h2>5-A 가상계좌 보유</h2><div id="pl"></div></div>
+        <h2>우량+모멘텀 가상계좌 보유</h2><div id="pl"></div></div>
     </div>
     <div id="kis"></div>
   </section>
@@ -108,7 +108,7 @@ const pct = (x, d=1) => x == null || isNaN(x) ? '-' : (x*100).toFixed(d) + '%';
 const sg = (x, d=1) => x == null || isNaN(x) ? '-' : (x >= 0 ? '+' : '') + pct(x, d);
 const usd = x => '$' + Math.round(x).toLocaleString('en-US');
 const ORDER = ['s5a','s4','s1','s2','s3','SPY'];
-const NAME = {s1:'1 자산배분', s2:'2 모멘텀', s3:'3 기술적', s4:'4 버핏', s5a:'5 우량+모멘텀', SPY:'SPY'};
+const NAME = {s1:'자산배분', s2:'모멘텀', s3:'기술적', s4:'버핏', s5a:'우량+모멘텀', SPY:'SPY'};
 const COL = {s5a:'#ffffff', s4:'#c4c4c4', s1:'#9c9c9c', s2:'#7a7a7a', s3:'#5e5e5e', SPY:'#8a8a8a'};
 const LS = {s5a:0, s4:0, s1:0, s2:0, s3:0, SPY:2};
 const NEED = 60;
@@ -123,7 +123,7 @@ function rows() {   // 판정은 서버(verify.py)가 계산: 사이트와 실�
 function drawRank() {
   const days = PA && PA.dates ? PA.dates.length : 0;
   $('rkSub').textContent = (PA ? (days ? `가상 운용 ${PA.start}부터 ${days}거래일` : `가상 운용 ${PA.start} 시작, 다음 거래일 자료부터 집계`) : '가상 운용 전')
-    + (D ? `, 과거 2010~${D.end.slice(0, 4)}` : ', 과거 백테스트는 아직 없음');
+    + (D ? `, 백테스트 2010년 6월~${D.end.slice(0, 4)}년` : ', 백테스트 결과는 아직 없음');
   const L = V && V.live;
   $('liveNote').textContent = L ? `실전: ${L.enabled ? '켜짐' : '꺼짐'}, 지금 기준 선정 ${L.picks.length ? L.picks.map(k => NAME[k]).join(', ') : '없음'}.` : '';
   const rs = rows(), spy = rs.find(r => r.k === 'SPY'), list = rs.filter(r => r.k !== 'SPY');
@@ -132,9 +132,9 @@ function drawRank() {
   if (!sel || !list.some(r => r.k === sel)) sel = list.length ? list[0].k : null;
   const tr = (r, n) => `<tr data-k="${r.k}" class="${r.k === 'SPY' ? 'base' : ''}${r.k === sel ? ' sel' : ''}"><td class="no">${n ?? ''}</td>
     <td class="nm" data-r="${n ? n + '위' : '기준'}">${esc(r.name || NAME[r.k])}${r.desc ? `<div class="desc">${esc(r.desc)}</div>` : ''}</td>
-    <td class="n" data-l="가상 수익">${sg(r.pret)}</td><td class="n" data-l="가상 낙폭">${pct(r.pmdd)}</td><td class="n" data-l="과거 연복리 (2010~)">${sg(r.cagr)}</td><td class="n" data-l="과거 최대낙폭 (2010~)">${pct(r.mdd)}</td>
+    <td class="n" data-l="가상 운용 수익">${sg(r.pret)}</td><td class="n" data-l="가상 운용 낙폭">${pct(r.pmdd)}</td><td class="n" data-l="백테스트 연복리">${sg(r.cagr)}</td><td class="n" data-l="백테스트 최대낙폭">${pct(r.mdd)}</td>
     <td class="vd">${r.k === 'SPY' ? '<span>기준</span>' : `<b class="${r.v === '실전 후보' ? 'go' : ''}">${r.v}</b><span>${esc(r.why)}</span>`}</td></tr>`;
-  $('rk').innerHTML = `<thead><tr><th></th><th>전략</th><th class="n">가상 수익</th><th class="n">가상 낙폭</th><th class="n">과거 연복리<br>2010~</th><th class="n">과거 최대낙폭<br>2010~</th><th>판정</th></tr></thead><tbody>`
+  $('rk').innerHTML = `<thead><tr><th></th><th>전략</th><th class="n">가상 운용<br>수익</th><th class="n">가상 운용<br>낙폭</th><th class="n">백테스트<br>연복리</th><th class="n">백테스트<br>최대낙폭</th><th>판정</th></tr></thead><tbody>`
     + (list.length ? list.map((r, i) => tr(r, i + 1)).join('') + (spy ? tr(spy) : '') : '<tr><td colspan="7" class="mut">아직 자료가 없습니다.</td></tr>') + '</tbody>';
   $('rk').querySelectorAll('tbody tr[data-k]').forEach(t => t.onclick = () => { if (t.dataset.k === 'SPY') return; sel = t.dataset.k; drawRank(); drawChart(); });
 }
@@ -145,7 +145,7 @@ function drawChart() {
   const live = chartMode === 'live';
   const dates = live ? (PA && PA.dates) || [] : (D && D.dates) || [];
   if (dates.length < 2) {
-    $('chart').innerHTML = `<div class="empty">${live ? '가상 운용 자료가 2거래일 이상 쌓이면 나옵니다.' : '과거 백테스트 결과가 나오면 표시됩니다 (Tiingo 다운로드 후 자동).'}</div>`;
+    $('chart').innerHTML = `<div class="empty">${live ? '가상 운용 자료가 2거래일 이상 쌓이면 나옵니다.' : '백테스트 결과가 나오면 표시됩니다 (Tiingo 다운로드 후 자동).'}</div>`;
     $('chNote').textContent = ''; return;
   }
   $('chart').innerHTML = '';

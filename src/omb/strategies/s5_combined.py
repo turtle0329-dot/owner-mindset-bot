@@ -21,7 +21,7 @@ from .s4_buffett import buffett_rank
 
 class OwnerCombined(Strategy):
     key = "s5a"
-    label = "5 우량+모멘텀"
+    label = "우량+모멘텀"
 
     def __init__(self, cfg, reviewer=None):
         super().__init__(cfg)

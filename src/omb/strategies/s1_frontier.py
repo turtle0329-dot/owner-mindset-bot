@@ -7,7 +7,7 @@ from .base import Strategy, rebalance_to
 
 class FrontierAllocation(Strategy):
     key = "s1"
-    label = "1 자산배분"
+    label = "자산배분"
 
     def __init__(self, cfg):
         super().__init__(cfg)

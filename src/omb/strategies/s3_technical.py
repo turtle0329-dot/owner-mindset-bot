@@ -7,7 +7,7 @@ from .base import Strategy
 
 class TechnicalTrader(Strategy):
     key = "s3"
-    label = "3 기술적"
+    label = "기술적"
 
     def __init__(self, cfg):
         super().__init__(cfg)

@@ -27,7 +27,7 @@ def buffett_rank(tb: pd.DataFrame, cfg: dict) -> pd.DataFrame:
 
 class BuffettQuality(Strategy):
     key = "s4"
-    label = "4 버핏"
+    label = "버핏"
 
     def on_day(self, i, mkt, acct, prices):
         if i not in mkt.month_start:

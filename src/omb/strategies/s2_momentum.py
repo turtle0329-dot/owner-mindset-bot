@@ -6,7 +6,7 @@ from .base import Strategy, rebalance_to
 
 class MomentumLeaders(Strategy):
     key = "s2"
-    label = "2 모멘텀"
+    label = "모멘텀"
 
     def on_day(self, i, mkt, acct, prices):
         if i not in mkt.month_start:
