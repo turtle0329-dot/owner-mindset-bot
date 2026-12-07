@@ -13,10 +13,11 @@ ETF_EXTRA = ["SPY", "QQQ", "TLT", "IEF", "GLD", "DBC", "SHY", "BIL"]
 
 
 class Market:
-    def __init__(self, cfg: dict, start: str, end: str | None, log=print, with_fundamentals: bool = True):
+    def __init__(self, cfg: dict, start: str, end: str | None, log=print, with_fundamentals: bool = True,
+                 warm_days: int = 420):
         self.cfg = cfg
         self.log = log
-        warm = (pd.Timestamp(start) - pd.Timedelta(days=420)).strftime("%Y-%m-%d")
+        warm = (pd.Timestamp(start) - pd.Timedelta(days=warm_days)).strftime("%Y-%m-%d")
         uni = Universe.load()
         self.universe = uni
         stocks = uni.all_since(start)

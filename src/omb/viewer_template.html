@@ -43,6 +43,24 @@ tbody tr.row:hover td{background:#1a2028}
 select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 10px;min-height:38px}
 .note{color:var(--mut);font-size:13px;margin-top:10px}
 #loading{color:var(--mut);padding:40px 0}
+.rkhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:6px 0 12px}
+.rkhead h2{font:600 22px/1.2 "IBM Plex Sans KR",sans-serif;margin:0}
+.rkhead span{color:var(--mut);font-size:13.5px}
+.board{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-bottom:28px}
+@media(min-width:900px){.board{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.board h3{font:600 15px/1.3 "IBM Plex Sans KR",sans-serif;margin:0;padding:12px 14px;border-bottom:1px solid var(--line)}
+.board h3 small{color:var(--mut);font-weight:400;margin-left:6px}
+.rk{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:11px 14px;border-bottom:1px solid var(--line)}
+.rk:last-child{border-bottom:0}
+.rk .no{font:700 22px/1 "Inter Tight",sans-serif;color:var(--mut);text-align:center}
+.rk.first .no{color:var(--acc)}
+.rk .nm{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk .nm .tag{font-size:11.5px;font-weight:400;color:var(--mut);border:1px solid var(--line);border-radius:4px;padding:1px 5px;margin-left:6px}
+.rk .val{font:600 20px/1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.rk .sub2{grid-column:2/4;display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--mut)}
+.rk .bt{flex:1;height:8px;background:#1c222a;border-radius:4px;position:relative;overflow:hidden}
+.rk .bt i{position:absolute;top:0;bottom:0;border-radius:4px}
+.rk.base{background:#12161b}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px;margin-bottom:14px}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
 .kpi .k{color:var(--mut);font-size:12.5px}
@@ -63,6 +81,7 @@ td{vertical-align:top}
   <header>
     <div><h1>오너뷰</h1><div class="sub" id="sub">결과 파일을 불러오는 중</div></div>
     <div class="tabs" role="tablist">
+      <button id="tabRk" aria-pressed="false">순위</button>
       <button id="tabSg" aria-pressed="false" hidden>오늘 신호</button>
       <button id="tabPa" aria-pressed="false" hidden>가상계좌</button>
       <button id="tabEq" aria-pressed="true">전략 자산 곡선</button>
@@ -70,6 +89,11 @@ td{vertical-align:top}
     </div>
   </header>
   <div id="loading">data.json 불러오는 중...</div>
+
+  <section id="vRk" hidden>
+    <div id="rkLive"></div>
+    <div id="rkBt"></div>
+  </section>
 
   <section id="vSg" hidden>
     <div class="kpis" id="sgKpi"></div>
@@ -270,7 +294,7 @@ function initSt() {
   if (D.stocks.length) loadTicker(D.stocks[0].t);
 }
 
-const VIEWS = {signal:['tabSg','vSg'], paper:['tabPa','vPa'], strategies:['tabEq','vEq'], stocks:['tabSt','vSt']};
+const VIEWS = {rank:['tabRk','vRk'], signal:['tabSg','vSg'], paper:['tabPa','vPa'], strategies:['tabEq','vEq'], stocks:['tabSt','vSt']};
 const inited = {};
 let SG = null, PA = null;
 function show(name) {
@@ -281,6 +305,7 @@ function show(name) {
     if (name === 'strategies' && D) initEq();
     if (name === 'stocks' && D) initSt();
     if (name === 'signal') initSg();
+    if (name === 'rank') initRk();
     if (name === 'paper') initPa();
   }
   try { history.replaceState(null, '', '#' + name); } catch (e) {}
@@ -338,6 +363,46 @@ function initPa() {
   }
 }
 
+// ----- 순위: 수익 순위 / 손해 적은 순위 -----
+function board(title, note, rows, valKey, fmtVal, barMax, invert) {
+  // rows: [{k,label,val,ret,mdd,extra}] - SPY 는 기준으로 표시, 순위 번호 없음
+  const ranked = rows.filter(r => r.k !== 'SPY').sort((a, b) => invert ? b[valKey] - a[valKey] : b[valKey] - a[valKey]);
+  const spy = rows.find(r => r.k === 'SPY');
+  const one = (r, n) => {
+    const v = r[valKey] ?? 0, w = Math.min(100, Math.abs(v) / barMax * 100);
+    const col = invert ? (v > -0.2 ? 'var(--up)' : v > -0.35 ? '#ff9f43' : 'var(--dn)') : (v >= 0 ? 'var(--up)' : 'var(--dn)');
+    return `<div class="rk${n === 1 ? ' first' : ''}${r.k === 'SPY' ? ' base' : ''}">
+      <div class="no">${n ?? '-'}</div>
+      <div class="nm"><span class="sw" style="background:${C[r.k]}"></span>${esc(r.label)}${r.k === 'SPY' ? '<span class="tag">기준</span>' : ''}</div>
+      <div class="val" style="color:${invert ? 'var(--ink)' : col}">${fmtVal(v)}</div>
+      <div class="sub2"><div class="bt"><i style="left:0;width:${w}%;background:${col}"></i></div><span>${r.extra}</span></div>
+    </div>`;
+  };
+  return `<div class="panel"><h3>${title}<small>${note}</small></h3>${ranked.map((r, i) => one(r, i + 1)).join('')}${spy ? one(spy, null) : ''}</div>`;
+}
+
+function initRk() {
+  if (PA && PA.all) {
+    const rows = Object.entries(PA.all).map(([k, v]) => ({k, label: v.label, ret: v.ret, mdd: v.mdd,
+      extra: `평가 ${usd(v.final)}${v.trades != null ? `, 매매 ${v.trades}회` : ''}`}));
+    const days = PA.dates.length;
+    $('rkLive').innerHTML = `<div class="rkhead"><h2>지금 가상계좌 순위</h2><span>${esc(PA.start)}부터 ${days}거래일, 전략마다 300만 원(${usd(PA.capital)})씩 같은 날 시작</span></div>
+      <div class="board">` +
+      board('수익 순위', '높을수록 좋음', rows.map(r => ({...r})), 'ret', x => signed(x), Math.max(.05, ...rows.map(r => Math.abs(r.ret || 0))), false) +
+      board('손해 적은 순위', '최대낙폭이 작을수록 좋음', rows.map(r => ({...r, extra: `수익 ${signed(r.ret)}`})), 'mdd', x => pct(x), Math.max(.05, ...rows.map(r => Math.abs(r.mdd || 0))), true) +
+      `</div>`;
+  }
+  if (D) {
+    const rows = ORDER.filter(k => D.results[k]).map(k => { const r = D.results[k]; return {k, label: r.label, cagr: r.cagr, mdd: r.mdd, ret: r.total_return,
+      extra: `${usd(D.capital)} -> ${usd(r.final)}, 샤프 ${r.sharpe.toFixed(2)}`}; });
+    $('rkBt').innerHTML = `<div class="rkhead"><h2>과거 백테스트 순위</h2><span>${esc(D.start)} ~ ${esc(D.end)}, 300만 원 시작, 결과 ${esc(D.tag)}</span></div>
+      <div class="board">` +
+      board('수익 순위', '연복리 수익률', rows, 'cagr', x => signed(x), Math.max(...rows.map(r => Math.abs(r.cagr))), false) +
+      board('손해 적은 순위', '최대낙폭 (고점 대비 가장 크게 빠진 폭)', rows.map(r => ({...r, extra: `연복리 ${signed(r.cagr)}`})), 'mdd', x => pct(x), Math.max(...rows.map(r => Math.abs(r.mdd))), true) +
+      `</div>`;
+  } else $('rkBt').innerHTML = '<p class="note">과거 백테스트 결과는 Tiingo 다운로드가 끝난 뒤 자동으로 나옵니다.</p>';
+}
+
 const getJSON = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
 Promise.all([getJSON('data.json'), getJSON('signal.json'), getJSON('paper.json')]).then(([d, sg, pa]) => {
   $('loading').hidden = true;
@@ -350,7 +415,8 @@ Promise.all([getJSON('data.json'), getJSON('signal.json'), getJSON('paper.json')
     $('sub').textContent = `${D.start} ~ ${D.end}, 시작 ${usd(D.capital)} (300만 원), 과거 S&P500 ${cv.stocks_total ?? '-'}종목 중 가격 ${cv.stocks_with_prices ?? '-'}개 (${pct(cv.stock_price_coverage, 0)}), 결과 ${D.tag}`;
   } else $('sub').textContent = '백테스트 결과는 아직 없음';
   const want = location.hash.slice(1);
-  show(VIEWS[want] ? want : (sg ? 'signal' : 'strategies'));
+  if (!d && !(pa && pa.all)) $('tabRk').hidden = true;
+  show(VIEWS[want] ? want : (!$('tabRk').hidden ? 'rank' : sg ? 'signal' : 'strategies'));
 }).catch(e => { $('loading').textContent = '파일을 읽지 못했습니다: ' + e; });
 }
 </script>

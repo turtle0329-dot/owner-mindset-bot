@@ -68,14 +68,15 @@ def signal(cfg: dict, log=print) -> dict:
 
 
 def paper(cfg: dict) -> dict:
-    """가상계좌: paper_start 부터 $2,098 로 5-A 를 매일 그대로 따라간 결과."""
+    """가상계좌: paper_start 부터 $2,098 로 각 전략을 매일 그대로 따라간 결과 (5-A 는 상세 포함)."""
     if not PAPER_START.exists():
         PAPER_START.parent.mkdir(parents=True, exist_ok=True)
         PAPER_START.write_text(date.today().isoformat())
     start = PAPER_START.read_text().strip()
     capital = cfg["capital_krw"] / cfg["usd_krw"]
     out = {"start": start, "capital": capital, "dates": [], "equity": [], "spy": [], "positions": [], "trades": []}
-    mkt = Market(cfg, start, None, log=lambda *a: None, with_fundamentals=True)
+    # 1번 전략은 3년치 가격으로 비중을 계산하므로 앞 자료를 넉넉히 (4년)
+    mkt = Market(cfg, start, None, log=lambda *a: None, with_fundamentals=True, warm_days=1500)
     if mkt.start_i < len(mkt.idx):
         eq, trades, acct = run_strategy(ALL[KEY](cfg), mkt, capital, cfg, log=lambda *a: None)
         spy = mkt.closef["SPY"].iloc[mkt.start_i:]
@@ -93,6 +94,26 @@ def paper(cfg: dict) -> dict:
         out["cash_usd"] = _f(acct.cash)
         out["trades"] = [{"d": str(pd.Timestamp(r["date"]).date()), "t": r["ticker"], "side": r["side"],
                           "px": _f(r["price"]), "pnl": _f(r["pnl"]), "reason": r["reason"]} for r in acct.trades][::-1][:200]
+        # 5개 전략 모두 같은 날 같은 금액으로 가상 운용 (순위 탭)
+        out["all"] = {"SPY": {"label": "SPY 단순 보유", "equity": out["spy"]}}
+        for k in ALL:
+            if k == KEY:
+                e2, t2 = eq, trades
+            else:
+                e2, t2, _ = run_strategy(ALL[k](cfg), mkt, capital, cfg, log=lambda *a: None)
+            sm = metrics.summary(e2, t2) if len(e2) > 1 else {}
+            out["all"][k] = {"label": ALL[k].label, "equity": [_f(x) for x in e2.reindex(eq.index)],
+                             "mdd": _f(sm.get("mdd"), 4), "trades": int(len(t2)),
+                             "win_rate": _f(sm.get("win_rate"), 3)}
+        for k, v in out["all"].items():
+            e = [x for x in v["equity"] if x is not None]
+            v["final"] = e[-1] if e else capital
+            v["ret"] = _f(v["final"] / capital - 1, 4)
+            if "mdd" not in v:
+                peak, mdd = -1e18, 0.0
+                for x in e:
+                    peak = max(peak, x); mdd = min(mdd, x / peak - 1)
+                v["mdd"] = _f(mdd, 4)
     if KIS_SNAPSHOT.exists():
         out["kis"] = json.loads(KIS_SNAPSHOT.read_text())
     return out
