@@ -42,9 +42,9 @@ def _f(x, nd=2):
     return None if x is None or x != x else round(float(x), nd)
 
 
-def signal(cfg: dict, log=print) -> dict:
+def signal(cfg: dict, log=print, mkt: Market | None = None) -> dict:
     """백테스트 시작일부터 오늘까지 5-A 를 돌려 오늘 장 마감 후 상태."""
-    mkt = Market(cfg, cfg["backtest"]["start"], None, log=lambda *a: None, with_fundamentals=True)
+    mkt = mkt or Market(cfg, cfg["backtest"]["start"], None, log=lambda *a: None, with_fundamentals=True)
     strat = ALL[KEY](cfg)
     capital = cfg["capital_krw"] / cfg["usd_krw"]
     eq, trades, acct = run_strategy(strat, mkt, capital, cfg, log=lambda *a: None)
@@ -67,7 +67,7 @@ def signal(cfg: dict, log=print) -> dict:
     }
 
 
-def paper(cfg: dict) -> dict:
+def paper(cfg: dict, base: Market | None = None) -> dict:
     """가상계좌: paper_start 부터 $2,098 로 각 전략을 매일 그대로 따라간 결과 (5-A 는 상세 포함)."""
     if not PAPER_START.exists():
         PAPER_START.parent.mkdir(parents=True, exist_ok=True)
@@ -76,7 +76,11 @@ def paper(cfg: dict) -> dict:
     capital = cfg["capital_krw"] / cfg["usd_krw"]
     out = {"start": start, "capital": capital, "dates": [], "equity": [], "spy": [], "positions": [], "trades": []}
     # 1번 전략은 3년치 가격으로 비중을 계산하므로 앞 자료를 넉넉히 (4년)
-    mkt = Market(cfg, start, None, log=lambda *a: None, with_fundamentals=True, warm_days=1500)
+    if base is not None:   # 이미 불러온 자료 재사용 (시작 위치만 바꿈): 무료 서버에서 시간 절반
+        mkt = copy.copy(base)
+        mkt.start_i = int(base.idx.searchsorted(pd.Timestamp(start)))
+    else:
+        mkt = Market(cfg, start, None, log=lambda *a: None, with_fundamentals=True, warm_days=1500)
     if mkt.start_i < len(mkt.idx):
         eq, trades, acct = run_strategy(ALL[KEY](cfg), mkt, capital, cfg, log=lambda *a: None)
         spy = mkt.closef["SPY"].iloc[mkt.start_i:]
@@ -134,9 +138,11 @@ def build(out: Path | None = None, log=print) -> Path:
         shutil.copy(viewer.TEMPLATE, tmp / "index.html")
         shutil.copy(viewer.LWC, tmp / "lwc.js")
     log("오늘 신호 계산...")
-    (tmp / "signal.json").write_text(json.dumps(signal(cfg), ensure_ascii=False))
+    log("자료 불러오는 중 (무료 서버는 10분 이상 걸릴 수 있음)...")
+    mkt = Market(cfg, cfg["backtest"]["start"], None, log=lambda *a: None, with_fundamentals=True)
+    (tmp / "signal.json").write_text(json.dumps(signal(cfg, mkt=mkt), ensure_ascii=False))
     log("가상계좌 계산...")
-    pj = paper(cfg)
+    pj = paper(cfg, base=mkt)
     pj["built"] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     (tmp / "paper.json").write_text(json.dumps(pj, ensure_ascii=False))
     if out.exists():
