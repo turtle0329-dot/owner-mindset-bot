@@ -1,0 +1,54 @@
+# owner-mindset-bot 설정. 백테스트 후 숫자를 고칩니다.
+capital_krw: 3000000
+usd_krw: 1430          # 시작 금액 환산용 (가상매매)
+fees:
+  commission: 0.001    # 매수/매도 1회당 0.1%
+  slippage: 0.0005     # 0.05%
+
+backtest:
+  start: "2005-01-03"
+  end: null            # null = 오늘까지
+  benchmark: SPY
+
+regime:                # 탑다운: 시장 국면 -> 주식 비중
+  exposure: {risk_on: 1.0, neutral: 0.8, risk_off: 0.5}
+
+s1_frontier:
+  assets: [SPY, QQQ, TLT, IEF, GLD, DBC, SHY]
+  lookback_days: 756    # 3년
+  reoptimize_months: 12 # 비중은 1년마다 다시 계산
+  rebalance: monthly
+
+s2_momentum:
+  top_by_size: 50
+  picks: 5
+  lookback: 252
+  skip: 21
+
+s3_technical:
+  top_by_size: 50
+  max_positions: 10
+  buy_score: 4
+  sell_score: 0
+
+s4_buffett:
+  picks: 10
+  keep_rank: 20         # 순위가 20위 밖으로 밀려야 교체 (경영자 마인드: 잦은 교체 금지)
+  roe_min: 0.12
+  roe_years: 5
+  roe_years_pass: 4
+  max_debt_to_equity: 2.0
+  graham_per_pbr: 22.5
+
+s5_combined:
+  picks: 12
+  stop_loss: 0.10       # 평균 매수가 대비 -10% 전량 매도
+  tranches: 3           # 3번 나눠 매수
+  partial_sell: 0.3334  # 기술적 매도 신호 -> 1/3 매도
+  sell_cooldown_days: 10
+  tranche_timeout_days: 60
+  rebuy_cooldown_days: 21
+  weight_min_mult: 0.5  # 효율적 투자선 비중 범위 0.5/N ~ 2/N
+  weight_max_mult: 2.0
+
+sec_user_agent: "OwnerMindsetBot/0.1 (personal research)"

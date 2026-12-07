@@ -1,0 +1,150 @@
+"""전략 5 (통합, 경영자 마인드).
+
+탑다운: 시장 국면 -> 주식 비중 (risk_on 100%, neutral 80%, risk_off 50%)
+무엇을: 버핏 품질 통과 + 독점력(매출총이익률, 영업이익률 안정성, ROIC) + 단순함(영업권 비중 낮음)
+지금 강한지: 12-1개월 모멘텀, 섹터 강도
+몇 %: 효율적 투자선 (0.5/N ~ 2/N)
+언제: 3번 분할매수 / 기술적 매도 신호에 1/3 분할매도 / 펀더멘털 붕괴 또는 평균가 -10%면 전량 매도
+5-B 는 같은 규칙 + Claude 10-K 평가 (가상매매 전용, 백테스트 제외).
+"""
+from __future__ import annotations
+
+import pandas as pd
+
+from ..account import Order
+from ..fundamental import broken, pct_rank
+from ..optimize import max_sharpe
+from .base import Strategy
+from .s4_buffett import buffett_rank
+
+
+class OwnerCombined(Strategy):
+    key = "s5a"
+    label = "5-A 통합 (숫자 규칙)"
+
+    def __init__(self, cfg, reviewer=None):
+        super().__init__(cfg)
+        self.c = cfg["s5_combined"]
+        self.reviewer = reviewer        # 5-B: Claude 평가 함수 (ticker -> 0~1 점수, None=보류)
+        self.target: dict[str, float] = {}
+        self.state: dict[str, dict] = {}
+        self.cooldown: dict[str, int] = {}
+        self.picks: list[str] = []
+
+    # ----- 월초: 종목 선정과 목표 비중 -----
+    def _select(self, i, mkt, acct, prices) -> list[Order]:
+        c, c4 = self.c, self.cfg["s4_buffett"]
+        tb = mkt.month_table(i)
+        eq = acct.value(prices)
+        expo = mkt.exposure(i)
+        orders: list[Order] = []
+        rank = buffett_rank(tb, c4)
+        if rank.empty:  # 재무 자료 없는 기간: SPY 를 국면 비중만큼
+            self.target = {"SPY": eq * expo}
+            self.picks = ["SPY"]
+            for t in list(acct.shares):
+                if t != "SPY":
+                    orders.append(Order("sell_all", t, reason="재무 자료 부족 기간: SPY 대기"))
+            orders.append(Order("target_value", "SPY", eq * expo, reason=f"SPY 대기 (국면 {mkt.regime.iloc[i]}, 주식 {expo:.0%})"))
+            return orders
+        if "SPY" in acct.shares:
+            orders.append(Order("sell_all", "SPY", reason="재무 자료 확보: 종목 선정 시작"))
+        r = rank.copy()
+        moat = (pct_rank(r["gm"]) + pct_rank(r["om_stability"]) + pct_rank(r["roic"])
+                + pct_rank(r["gw_ratio"], ascending=False)) / 4
+        value = (pct_rank(r["ey"]) + pct_rank(r["fcf_yield"].fillna(r["ey"]))) / 2
+        r["total"] = (0.35 * moat + 0.25 * value + 0.25 * pct_rank(r["mom"]) + 0.10 * r["sector_rank"]
+                      + 0.05 * r["berkshire"].astype(float))
+        if self.reviewer is not None:
+            for t in r.nlargest(c["picks"] * 2, "total").index:
+                sc = self.reviewer(t, mkt.idx[i])
+                if sc is not None:
+                    r.loc[t, "total"] = 0.6 * r.loc[t, "total"] + 0.4 * sc
+        r = r.sort_values("total", ascending=False)
+        top = list(r.index[: c["picks"]])
+        keep_zone = set(r.index[: c["picks"] * 2])
+        brk = broken(tb.reindex(list(acct.shares))) if len(acct.shares) else pd.Series(dtype=bool)
+        hold = []
+        for t in list(acct.shares):
+            if t == "SPY":
+                continue
+            if t not in tb.index:
+                orders.append(Order("sell_all", t, reason="S&P500 편출"))
+            elif bool(brk.get(t, False)):
+                orders.append(Order("sell_all", t, reason="펀더멘털 붕괴: 전량 매도"))
+            elif t not in keep_zone:
+                orders.append(Order("sell_all", t, reason="통합 순위 하락 (상위 2배수 밖)"))
+            else:
+                hold.append(t)
+        names = hold + [t for t in top if t not in hold and self.cooldown.get(t, -1) < i]
+        names = names[: max(c["picks"], len(hold))]
+        win = mkt.close[names].iloc[max(0, i - 252):i + 1].pct_change(fill_method=None).dropna(how="all")
+        w = max_sharpe(win.dropna(axis=1, thresh=200).fillna(0), c["weight_min_mult"], c["weight_max_mult"])
+        w = w.reindex(names).fillna(1.0 / len(names))
+        w = w / w.sum()
+        self.target = {t: float(eq * expo * w[t]) for t in names}
+        self.picks = names
+        for t in names:
+            cur = acct.shares.get(t, 0.0) * prices.get(t, 0.0)
+            tgt = self.target[t]
+            if t not in acct.shares:
+                rr = r.loc[t] if t in r.index else None
+                why = "신규 1차 매수 (1/3)"
+                if rr is not None:
+                    why += f": 독점력 {moat.get(t, 0):.2f}, ROE5년 {rr['roe_avg5']:.0%}, PER {rr['per']:.1f}, 모멘텀 {rr['mom']:+.0%}, 국면 {mkt.regime.iloc[i]}"
+                orders.append(Order("buy_value", t, tgt / c["tranches"], reason=why))
+                self.state[t] = {"tranche": 1, "entry_i": i + 1, "first_px": prices.get(t), "last_sell": -999}
+            elif cur > tgt * 1.5:
+                orders.append(Order("target_value", t, tgt, reason="목표 비중 1.5배 초과: 분할 이익실현"))
+        return orders
+
+    # ----- 매일: 분할매수 / 분할매도 / 손절 -----
+    def on_day(self, i, mkt, acct, prices):
+        c = self.c
+        orders: list[Order] = []
+        if i in mkt.month_start:
+            orders += self._select(i, mkt, acct, prices)
+        selling = {o.ticker for o in orders if o.kind == "sell_all"}
+        buying = {o.ticker for o in orders if o.kind in ("buy_value", "target_value")}
+        tech = mkt.tech.iloc[i]
+        for t in list(acct.shares):
+            if t in selling or t in buying or t == "SPY":
+                continue
+            px = prices.get(t)
+            if not px:
+                continue
+            st = self.state.setdefault(t, {"tranche": c["tranches"], "entry_i": i, "first_px": px, "last_sell": -999})
+            avg = acct.avg_cost.get(t, px)
+            s = tech.get(t)
+            tgt = self.target.get(t, 0.0)
+            cur = acct.shares[t] * px
+            if px <= avg * (1 - c["stop_loss"]):
+                orders.append(Order("sell_all", t, reason=f"손절: 평균가 대비 {px / avg - 1:.1%}"))
+                self.cooldown[t] = i + c["rebuy_cooldown_days"]
+                self.state.pop(t, None)
+                continue
+            if s == s and s is not None and s <= self.cfg["s3_technical"]["sell_score"] and i - st["last_sell"] >= c["sell_cooldown_days"]:
+                orders.append(Order("sell_shares", t, acct.shares[t] * c["partial_sell"],
+                                    reason=f"기술적 매도 신호 (점수 {s:.1f}): 1/3 분할매도"))
+                st["last_sell"] = i
+                continue
+            if tgt <= 0 or cur >= tgt * 0.95:
+                continue
+            gap = tgt - cur
+            step = tgt / c["tranches"]
+            buy_s = self.cfg["s3_technical"]["buy_score"]
+            sma50, sma200 = mkt.sma50.iat[i, mkt.col[t]], mkt.sma200.iat[i, mkt.col[t]]
+            golden = sma50 == sma50 and sma200 == sma200 and sma50 > sma200 and px > sma50
+            if st["tranche"] == 1 and ((s == s and s >= buy_s) or (st["first_px"] and px <= st["first_px"] * 0.95)):
+                why = "2차 매수: 기술 점수 양호" if s == s and s >= buy_s else "2차 매수: 1차 대비 -5% 눌림"
+                orders.append(Order("buy_value", t, min(step, gap), reason=why))
+                st["tranche"] = 2
+            elif st["tranche"] == 2 and golden:
+                orders.append(Order("buy_value", t, min(step, gap), reason="3차 매수: 상승 추세 확인 (골든크로스, 50일선 위)"))
+                st["tranche"] = 3
+            elif st["tranche"] < c["tranches"] and i - st["entry_i"] >= c["tranche_timeout_days"] and sma200 == sma200 and px > sma200:
+                orders.append(Order("buy_value", t, gap, reason="남은 분할매수 완료 (60일 경과, 200일선 위)"))
+                st["tranche"] = c["tranches"]
+            elif st["tranche"] >= c["tranches"] and s == s and s >= buy_s and i - st["last_sell"] >= c["sell_cooldown_days"] and cur < tgt * 0.8:
+                orders.append(Order("buy_value", t, gap, reason="분할매도 후 재매수: 기술 점수 회복"))
+        return orders
