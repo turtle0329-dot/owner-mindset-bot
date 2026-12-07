@@ -389,14 +389,17 @@ function initRk() {
     r.pret = pa ? pa.ret : null; r.pmdd = pa ? pa.mdd : null;
     r.cagr = bt ? bt.cagr : null; r.mdd = bt ? bt.mdd : null;
     r.r3 = D && D.equity[k] ? stats(D.equity[k], i3).cagr : null;
-    if (bt && bt.yearly && k !== 'SPY') { const ys = Object.keys(bt.yearly).filter(y => y in spyY); r.beat = ys.filter(y => bt.yearly[y] > spyY[y]).length; r.years = ys.length; }
+    if (bt && bt.yearly && k !== 'SPY') { const ys = Object.keys(bt.yearly).filter(y => y in spyY && +y >= 2010); /* 2010년부터: 모든 전략이 실제로 운용한 기간 */ r.beat = ys.filter(y => bt.yearly[y] > spyY[y]).length; r.years = ys.length; }
     if (k === 'SPY') return r;
     const fail = [];
     if (spyP && r.pret != null && r.pret < spyP.ret - 0.02) fail.push('가상 수익 SPY보다 2%p 이상 낮음');
     if (r.mdd != null && r.mdd <= -0.40) fail.push('과거 최대낙폭 -40% 이상');
-    if (r.years && r.beat / r.years < 0.5) fail.push('SPY 이긴 해 절반 미만');
+    const spyS = D && D.results.SPY ? D.results.SPY.sharpe : null;
+    r.defensive = bt && spyS != null && bt.sharpe >= spyS;   // 방어형: 수익은 낮아도 위험 대비 수익이 SPY 이상
+    if (r.years && r.beat / r.years < 0.5 && !r.defensive) fail.push('SPY 이긴 해 절반 미만, 샤프도 SPY 미만');
     r.verdict = fail.length ? '보류' : days < NEED_DAYS ? `검증 중 ${days}/${NEED_DAYS}일` : '실전 후보';
-    r.why = fail.join(', ');
+    if (!fail.length && r.defensive && r.years && r.beat / r.years < 0.5) r.why = '방어형 (샤프가 SPY 이상)';
+    r.why = r.why || fail.join(', ');
     return r;
   };
   const rows = keys.map(row);
@@ -407,15 +410,15 @@ function initRk() {
   const tr = (r, n) => `<tr class="${n === 1 ? 'first' : ''}${r.k === 'SPY' ? ' base' : ''}">
     <td class="no">${n ?? ''}</td><td class="nm" data-r="${n ? n + '위' : '기준'}">${lineKey(r.k).replace('<svg', '<svg style="width:22px;height:6px;margin-right:8px;vertical-align:middle"')}${esc(r.label)}</td>
     <td class="n" data-l="가상 수익">${f(r.pret)}</td><td class="n" data-l="가상 최대낙폭">${r.pmdd == null ? '-' : pct(r.pmdd)}</td>
-    <td class="n" data-l="SPY 이긴 해">${r.years ? `${r.beat}/${r.years}` : '-'}</td>
+    <td class="n" data-l="SPY 이긴 해 (2010~)">${r.years ? `${r.beat}/${r.years}` : '-'}</td>
     <td class="n" data-l="과거 연복리">${f(r.cagr)}</td><td class="n" data-l="과거 최대낙폭">${r.mdd == null ? '-' : pct(r.mdd)}</td><td class="n" data-l="최근 3년">${f(r.r3)}</td>
     <td class="vd">${r.k === 'SPY' ? '<span style="color:var(--mut)">기준</span>' : `<span class="verdict${r.verdict === '실전 후보' ? ' go' : ''}" title="${esc(r.why)}">${esc(r.verdict)}</span>${r.why ? `<div style="color:var(--mut);font-size:12px;margin-top:4px;white-space:normal">${esc(r.why)}</div>` : ''}`}</td></tr>`;
   $('rkLive').innerHTML = `<div class="rkhead"><h2>전략 순위와 실전 투입 검증</h2><span>${PA && PA.start ? `가상 운용 ${esc(PA.start)}부터 ${days}거래일` : '가상 운용 전'}${D ? `, 과거 백테스트 ${esc(D.start)} ~ ${esc(D.end)}` : ''}</span></div>
     <div class="panel"><div class="bar"><div class="seg"><button id="srtR" aria-pressed="${rkSort === 'ret'}">수익 높은 순</button><button id="srtD" aria-pressed="${rkSort === 'dd'}">손실 적은 순</button></div>
       <div class="legend">300만 원씩 같은 조건 (수수료 0.1%, 슬리피지 0.05%)</div></div>
-    <div class="scroll"><table class="vt"><thead><tr><th></th><th>전략</th><th class="n">가상 수익</th><th class="n">가상 최대낙폭</th><th class="n">SPY 이긴 해</th><th class="n">과거 연복리</th><th class="n">과거 최대낙폭</th><th class="n">최근 3년 연복리</th><th>판정</th></tr></thead>
+    <div class="scroll"><table class="vt"><thead><tr><th></th><th>전략</th><th class="n">가상 수익</th><th class="n">가상 최대낙폭</th><th class="n">SPY 이긴 해 (2010~)</th><th class="n">과거 연복리</th><th class="n">과거 최대낙폭</th><th class="n">최근 3년 연복리</th><th>판정</th></tr></thead>
     <tbody>${rows.map((r, i) => tr(r, i + 1)).join('')}${spy ? tr(spy, null) : ''}</tbody></table></div></div>
-    <ul class="rules"><li>실전 후보 조건: 가상 운용 ${NEED_DAYS}거래일 이상, 가상 수익이 SPY보다 2%p 넘게 뒤지지 않음, 과거 최대낙폭 -40%보다 작음, 과거에 SPY를 이긴 해가 절반 이상.</li>
+    <ul class="rules"><li>실전 후보 조건: 가상 운용 ${NEED_DAYS}거래일 이상, 가상 수익이 SPY보다 2%p 넘게 뒤지지 않음, 과거 최대낙폭 -40%보다 작음, 2010년 이후 SPY를 이긴 해가 절반 이상 또는 샤프가 SPY 이상(방어형).</li>
     <li>과거 수치는 같은 자료로 규칙을 맞춘 결과라 실전에서는 낮아질 수 있음. 가상 운용 결과를 더 무겁게 볼 것.</li></ul>`;
   $('srtR').onclick = () => { rkSort = 'ret'; initRk(); };
   $('srtD').onclick = () => { rkSort = 'dd'; initRk(); };
