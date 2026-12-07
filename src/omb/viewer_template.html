@@ -6,10 +6,10 @@
 /* VOICE work: 흑백 검증 보드, 간단하게
    IDEA 종이 한 장짜리 성적표: 순위 표 하나, 차트 하나
    PICTURE 전략별 평가금액 선 (이름이 축에 직접 붙음)
-   COLOUR 무채색만
+   COLOUR 무채색 2 (흰, 회색) + 강조 1 (주황): 누른 전략만 주황
    TYPE Inter Tight(숫자) + IBM Plex Sans KR
    LAYOUT 제목과 탭 한 줄, 표, 차트. 폰은 표가 카드로 */
-:root{color-scheme:dark;--bg:#111;--panel:#161616;--line:#262626;--ink:#ececec;--mut:#8a8a8a}
+:root{color-scheme:dark;--bg:#111;--panel:#161616;--line:#262626;--ink:#ececec;--mut:#8a8a8a;--acc:#ff7a1a}
 *{box-sizing:border-box;min-width:0}
 body{background:var(--bg);color:var(--ink);font:15px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;margin:0;overflow-x:clip}
 .wrap{max-width:1080px;margin:0 auto;padding-block:22px 56px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
@@ -33,6 +33,12 @@ td.n,th.n{text-align:right}
 td.no{font:600 15px "Inter Tight",sans-serif;color:var(--mut);width:2em}
 td.nm{font-weight:600}
 tr.base td{color:var(--mut);font-weight:400}
+.vt tbody tr{cursor:pointer}
+.vt tbody tr:hover td{background:#171717}
+.vt tr.sel td{background:#1a140f}
+.vt tr.sel td.nm,.vt tr.sel td.no{color:var(--acc)}
+.vt tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
+.pick{color:var(--acc);font-weight:600}
 .vd{font-size:13px;white-space:normal}
 .vd b{font-weight:600;border:1px solid var(--line);border-radius:4px;padding:1px 7px;margin-right:6px;white-space:nowrap}
 .vd b.go{border-color:var(--ink)}
@@ -48,7 +54,10 @@ tr.base td{color:var(--mut);font-weight:400}
 @media(max-width:640px){
 h1{font-size:22px}
 .vt thead{display:none}
-.vt tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:12px 0;border-bottom:1px solid var(--line)}
+.vt tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:12px 8px;border-bottom:1px solid var(--line)}
+.vt tr.sel{box-shadow:inset 3px 0 0 var(--acc);background:#1a140f}
+.vt tr.sel td,.vt tbody tr:hover td{background:transparent}
+.vt tr.sel td:first-child{box-shadow:none}
 .vt td{border:0;padding:3px 4px;white-space:normal}
 .vt td.no{display:none}
 .vt td.nm,.vt td.vd{grid-column:1/-1}
@@ -101,7 +110,8 @@ const NAME = {s1:'1 자산배분', s2:'2 모멘텀', s3:'3 기술적', s4:'4 버
 const COL = {s5a:'#ffffff', s4:'#c4c4c4', s1:'#9c9c9c', s2:'#7a7a7a', s3:'#5e5e5e', SPY:'#8a8a8a'};
 const LS = {s5a:0, s4:0, s1:0, s2:0, s3:0, SPY:2};
 const NEED = 60;
-let D = null, SG = null, PA = null, sortBy = 'ret', chartMode = 'past', chart = null;
+let D = null, SG = null, PA = null, sortBy = 'ret', chartMode = 'past', chart = null, sel = null;
+const ACC = '#ff7a1a';
 
 function rows() {
   const days = PA && PA.dates ? PA.dates.length : 0, all = PA && PA.all ? PA.all : {};
@@ -133,12 +143,14 @@ function drawRank() {
   const rs = rows(), spy = rs.find(r => r.k === 'SPY'), list = rs.filter(r => r.k !== 'SPY');
   const key = r => sortBy === 'ret' ? (days ? r.pret : r.cagr) : (days ? r.pmdd : r.mdd);
   list.sort((a, b) => (key(b) ?? -9) - (key(a) ?? -9));
-  const tr = (r, n) => `<tr class="${r.k === 'SPY' ? 'base' : ''}"><td class="no">${n ?? ''}</td>
+  if (!sel || !list.some(r => r.k === sel)) sel = list.length ? list[0].k : null;
+  const tr = (r, n) => `<tr data-k="${r.k}" class="${r.k === 'SPY' ? 'base' : ''}${r.k === sel ? ' sel' : ''}"><td class="no">${n ?? ''}</td>
     <td class="nm" data-r="${n ? n + '위' : '기준'}">${esc(NAME[r.k])}</td>
     <td class="n" data-l="가상 수익">${sg(r.pret)}</td><td class="n" data-l="가상 낙폭">${pct(r.pmdd)}</td><td class="n" data-l="과거 연복리">${sg(r.cagr)}</td><td class="n" data-l="과거 최대낙폭">${pct(r.mdd)}</td>
     <td class="vd">${r.k === 'SPY' ? '<span>기준</span>' : `<b class="${r.v === '실전 후보' ? 'go' : ''}">${r.v}</b><span>${esc(r.why)}</span>`}</td></tr>`;
   $('rk').innerHTML = `<thead><tr><th></th><th>전략</th><th class="n">가상 수익</th><th class="n">가상 낙폭</th><th class="n">과거 연복리</th><th class="n">과거 최대낙폭</th><th>판정</th></tr></thead><tbody>`
     + (list.length ? list.map((r, i) => tr(r, i + 1)).join('') + (spy ? tr(spy) : '') : '<tr><td colspan="7" class="mut">아직 자료가 없습니다.</td></tr>') + '</tbody>';
+  $('rk').querySelectorAll('tbody tr[data-k]').forEach(t => t.onclick = () => { if (t.dataset.k === 'SPY') return; sel = t.dataset.k; drawRank(); drawChart(); });
 }
 
 function drawChart() {
@@ -154,15 +166,18 @@ function drawChart() {
   chart = LightweightCharts.createChart($('chart'), {autoSize:true, layout:{background:{color:'#111111'}, textColor:'#8a8a8a', fontFamily:'Inter Tight, sans-serif'},
     grid:{vertLines:{visible:false}, horzLines:{color:'#1c1c1c'}}, rightPriceScale:{borderVisible:false, mode: live ? 0 : 1},
     timeScale:{borderVisible:false, minBarSpacing:0.05}, crosshair:{mode:0}, localization:{locale:'ko-KR'}, handleScroll:false, handleScale:false});
-  for (const k of ORDER.slice().reverse()) {
+  const keys = ORDER.filter(k => k !== sel).concat(sel ? [sel] : []);   // 선택한 선을 맨 위에
+  for (const k of keys) {
     const v = live ? (PA.all[k] || {}).equity : (D.equity[k]);
     if (!v) continue;
-    chart.addLineSeries({color:COL[k], lineWidth:k === 's5a' ? 3 : 2, lineStyle:LS[k], priceLineVisible:false, lastValueVisible:true,
-      title:NAME[k], crosshairMarkerVisible:false})
+    const on = k === sel, spy = k === 'SPY';
+    chart.addLineSeries({color: on ? ACC : spy ? '#9a9a9a' : '#4a4a4a', lineWidth: on ? 3 : spy ? 1.5 : 1.5, lineStyle: spy ? 2 : 0,
+      priceLineVisible:false, lastValueVisible: on || spy, title: on || spy ? NAME[k] : '', crosshairMarkerVisible:false})
       .setData(dates.map((d, i) => ({time:d, value:v[i]})).filter(x => x.value != null));
   }
   chart.timeScale().fitContent();
-  $('chNote').textContent = live ? `${PA.start}부터, 전략마다 ${usd(PA.capital)}(300만 원) 시작.` : `${D.start}부터 ${usd(D.capital)}(300만 원) 시작, 로그 눈금. 오른쪽 숫자는 현재 평가금액(달러).`;
+  $('chNote').innerHTML = `<span class="pick">${esc(NAME[sel] || '')}</span> 강조 중 (표에서 다른 전략을 누르면 바뀜), 점선은 SPY, 회색은 나머지 전략. `
+    + (live ? `${esc(PA.start)}부터 전략마다 ${usd(PA.capital)}(300만 원) 시작.` : `${esc(D.start)}부터 ${usd(D.capital)}(300만 원) 시작, 로그 눈금.`);
 }
 
 function drawToday() {
