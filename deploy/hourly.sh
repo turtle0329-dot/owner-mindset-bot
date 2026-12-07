@@ -8,7 +8,7 @@ git pull -q --ff-only || true
 if [ ! -f data/.full_fetch_done ]; then
   $PY -u -m omb.cli fetch --no-tiingo && touch data/.full_fetch_done
 fi
-$PY -u -m omb.cli fetch --tiingo-only | tail -3
+$PY -u -m omb.cli fetch --tiingo-only
 LEFT=$($PY -c "import json;print(sum(v=='yahoo' for v in json.load(open('data/prices_missing.json')).values()))")
 echo "Tiingo 남은 종목 $LEFT"
 if [ "$LEFT" = "0" ] && [ ! -f reports/full_v2/summary.md ]; then
