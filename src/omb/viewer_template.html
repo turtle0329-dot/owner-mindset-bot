@@ -3,13 +3,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&family=Inter+Tight:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE work: 트레이딩 터미널
+/* VOICE work: 흑백 검증 보드
    IDEA 증권사 HTS 화면 - 어두운 패널, 얇은 선, 숫자는 오른쪽 정렬
    PICTURE 전략별 자산 곡선(로그) + 낙폭, 종목 탭은 캔들 + 매매 표시
-   COLOUR 먹색 바탕, 5-A 노랑 강조, 상승 빨강 하락 파랑(국내 관례)
+   COLOUR 무채색만: 검정 바탕, 흰/회색 글자, 부호(+/-)로 상승 하락 구분
    TYPE Inter Tight(숫자) + IBM Plex Sans KR(본문)
    LAYOUT 위: 제목/구간 버튼, 큰 차트 + 낙폭 띠, 아래 성과표. 폰은 세로로 쌓기 */
-:root{color-scheme:dark;--bg:#0e1115;--panel:#151a20;--line:#252b34;--ink:#e7e9ec;--mut:#8d96a1;--up:#f04452;--dn:#3d8bff;--acc:#ffd24a}
+:root{color-scheme:dark;--bg:#111111;--panel:#161616;--line:#2a2a2a;--ink:#ececec;--mut:#8c8c8c;--up:#ececec;--dn:#8c8c8c;--acc:#ffffff}
 *{box-sizing:border-box;min-width:0}
 body{background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;margin:0;overflow-x:clip}
 .wrap{max-width:1320px;margin:0 auto;padding-block:20px 48px;padding-left:max(3vw,16px,env(safe-area-inset-left,0px));padding-right:max(3vw,16px,env(safe-area-inset-right,0px))}
@@ -19,7 +19,7 @@ h1{font:600 30px/1.1 "IBM Plex Sans KR",sans-serif;letter-spacing:-.02em;margin:
 .sub{color:var(--mut);font-size:13px;margin-top:6px}
 .tabs,.seg{display:flex;flex-wrap:wrap;gap:6px}
 button{font:inherit;font-size:14px;color:var(--mut);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px;min-height:38px;cursor:pointer}
-button:hover{color:var(--ink);border-color:#3a424d}
+button:hover{color:var(--ink);border-color:#444}
 button[aria-pressed=true]{color:var(--bg);background:var(--ink);border-color:var(--ink)}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px}
 .bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--line)}
@@ -37,7 +37,7 @@ td.n,th.n{text-align:right}
 tr.off td{opacity:.35}
 .sw{display:inline-block;width:12px;height:3px;border-radius:2px;vertical-align:middle;margin-right:8px}
 tbody tr.row{cursor:pointer}
-tbody tr.row:hover td{background:#1a2028}
+tbody tr.row:hover td{background:#1c1c1c}
 .pos{color:var(--up)}.neg{color:var(--dn)}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px}
 select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 10px;min-height:38px}
@@ -46,21 +46,28 @@ select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:
 .rkhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:6px 0 12px}
 .rkhead h2{font:600 22px/1.2 "IBM Plex Sans KR",sans-serif;margin:0}
 .rkhead span{color:var(--mut);font-size:13.5px}
-.board{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-bottom:28px}
-@media(min-width:900px){.board{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-.board h3{font:600 15px/1.3 "IBM Plex Sans KR",sans-serif;margin:0;padding:12px 14px;border-bottom:1px solid var(--line)}
-.board h3 small{color:var(--mut);font-weight:400;margin-left:6px}
-.rk{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:11px 14px;border-bottom:1px solid var(--line)}
-.rk:last-child{border-bottom:0}
-.rk .no{font:700 22px/1 "Inter Tight",sans-serif;color:var(--mut);text-align:center}
-.rk.first .no{color:var(--acc)}
-.rk .nm{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rk .nm .tag{font-size:11.5px;font-weight:400;color:var(--mut);border:1px solid var(--line);border-radius:4px;padding:1px 5px;margin-left:6px}
-.rk .val{font:600 20px/1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
-.rk .sub2{grid-column:2/4;display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--mut)}
-.rk .bt{flex:1;height:8px;background:#1c222a;border-radius:4px;position:relative;overflow:hidden}
-.rk .bt i{position:absolute;top:0;bottom:0;border-radius:4px}
-.rk.base{background:#12161b}
+.vt td,.vt th{padding:11px 10px}
+.vt td.nm{font-weight:600}
+.vt td.no{font:700 18px/1 "Inter Tight",sans-serif;color:var(--mut);width:2.2em}
+.vt tr.first td.no{color:var(--ink)}
+.vt tr.base td{color:var(--mut)}
+.vt .ok{color:var(--ink)}
+.vt .no-pass{color:var(--mut);text-decoration:line-through}
+.verdict{font-size:13px;border:1px solid var(--line);border-radius:4px;padding:2px 7px;white-space:nowrap}
+.verdict.go{border-color:var(--ink);color:var(--ink)}
+.rules{color:var(--mut);font-size:13px;line-height:1.7;margin:12px 2px 0;padding-left:18px}
+.lg{display:inline-flex;align-items:center;gap:6px;margin-right:14px;font-size:13px;color:var(--mut)}
+.lg svg{width:26px;height:6px}
+@media(max-width:700px){
+.vt thead{display:none}
+.vt tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:10px 2px;border-bottom:1px solid var(--line)}
+.vt td{border:0;padding:4px 8px;white-space:normal}
+.vt td.no{display:none}
+.vt td.nm,.vt td.vd{grid-column:1/-1}
+.vt td.nm::before{content:attr(data-r);color:var(--mut);margin-right:8px;font-family:"Inter Tight",sans-serif}
+.vt td.n{text-align:left}
+.vt td.n::before{content:attr(data-l);display:block;color:var(--mut);font-size:11.5px;font-family:"IBM Plex Sans KR",sans-serif}
+}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px;margin-bottom:14px}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
 .kpi .k{color:var(--mut);font-size:12.5px}
@@ -69,9 +76,9 @@ select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:
 @media(min-width:900px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 .wlist{padding:6px 12px 12px}
 .wrow{display:grid;grid-template-columns:4.5em minmax(0,1fr) 3.8em;gap:10px;align-items:center;padding:5px 0;font-size:14px}
-.wrow .tr{height:12px;background:#1c222a;border-radius:3px;overflow:hidden}
+.wrow .tr{height:10px;background:#222;border-radius:3px;overflow:hidden}
 .wrow .fill{height:100%;background:var(--acc)}
-.wrow .fill.cash{background:#4a525d}
+.wrow .fill.cash{background:#555}
 td.wt{white-space:normal;min-width:16em}
 td{vertical-align:top}
 @media(max-width:600px){h1{font-size:24px}th,td{padding:7px 6px;font-size:13px}#dd{height:110px}}
@@ -81,7 +88,7 @@ td{vertical-align:top}
   <header>
     <div><h1>오너뷰</h1><div class="sub" id="sub">결과 파일을 불러오는 중</div></div>
     <div class="tabs" role="tablist">
-      <button id="tabRk" aria-pressed="false">순위</button>
+      <button id="tabRk" aria-pressed="false">순위와 검증</button>
       <button id="tabSg" aria-pressed="false" hidden>오늘 신호</button>
       <button id="tabPa" aria-pressed="false" hidden>가상계좌</button>
       <button id="tabEq" aria-pressed="true">전략 자산 곡선</button>
@@ -167,7 +174,7 @@ td{vertical-align:top}
       <div class="bar"><div class="legend" id="trSum"></div></div>
       <div class="scroll" style="max-height:420px;overflow-y:auto"><table id="trades"></table></div>
     </div>
-    <p class="note">차트: TradingView Lightweight Charts (tradingview.com). 상승 빨강, 하락 파랑. 이동평균 20/60/120일. 매수는 봉 아래 화살표, 매도는 봉 위 화살표(수익 빨강, 손실 파랑). 매매가 많은 상위 종목만 들어 있습니다.</p>
+    <p class="note">차트: TradingView Lightweight Charts (tradingview.com). 상승 흰 봉(속 빈), 하락 회색 봉. 이동평균 20/60/120일. 매수는 봉 아래 화살표, 매도는 봉 위 화살표(수익 빨강, 손실 파랑). 매매가 많은 상위 종목만 들어 있습니다.</p>
   </section>
 </div>
 
@@ -175,16 +182,17 @@ td{vertical-align:top}
 <script>if (!window.LightweightCharts) document.write('<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"><\/script>');</script>
 <script>
 {
-const C = {SPY:'#8d96a1', s1:'#5ac8fa', s2:'#ff9f43', s3:'#b48cff', s4:'#34c77b', s5a:'#ffd24a'};
+const C = {SPY:'#6e6e6e', s1:'#a8a8a8', s2:'#8a8a8a', s3:'#5c5c5c', s4:'#c8c8c8', s5a:'#ffffff'};
+const LS = {SPY:2, s1:1, s2:3, s3:4, s4:0, s5a:0};
 const ORDER = ['SPY','s1','s2','s3','s4','s5a'];
 const SNAME = {s2:'2 모멘텀', s3:'3 기술적', s4:'4 버핏', s5a:'5-A 통합'};
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct = (x, d=1) => x == null || isNaN(x) ? '-' : (x*100).toFixed(d) + '%';
 const usd = x => '$' + Math.round(x).toLocaleString('en-US');
-const base = {autoSize:true, layout:{background:{color:'#151a20'}, textColor:'#8d96a1', fontFamily:'Inter Tight, sans-serif'},
-  grid:{vertLines:{color:'#1c222a'}, horzLines:{color:'#1c222a'}}, timeScale:{borderColor:'#252b34', minBarSpacing:0.05},
-  rightPriceScale:{borderColor:'#252b34'}, crosshair:{mode:0}, localization:{locale:'ko-KR'}};
+const base = {autoSize:true, layout:{background:{color:'#161616'}, textColor:'#8c8c8c', fontFamily:'Inter Tight, sans-serif'},
+  grid:{vertLines:{visible:false}, horzLines:{color:'#1f1f1f'}}, timeScale:{borderColor:'#2a2a2a', minBarSpacing:0.05},
+  rightPriceScale:{borderColor:'#2a2a2a'}, crosshair:{mode:0}, localization:{locale:'ko-KR'}};
 let D, on = {}, i0 = 0, mainChart, ddChart, eqSeries = {}, ddSeries = {};
 
 function stats(arr, from) {
@@ -213,7 +221,7 @@ function drawEq() {
   mainChart.timeScale().fitContent(); ddChart.timeScale().fitContent();
   const rows = ORDER.filter(k => D.results[k]).map(k => {
     const r = D.results[k], s = stats(D.equity[k], i0), full = i0 === 0;
-    return `<tr class="row${on[k] ? '' : ' off'}" data-k="${k}"><td><span class="sw" style="background:${C[k]}"></span>${esc(r.label)}</td>
+    return `<tr class="row${on[k] ? '' : ' off'}" data-k="${k}"><td>${lineKey(k).replace('<svg', '<svg style="width:22px;height:6px;margin-right:8px;vertical-align:middle"')}${esc(r.label)}</td>
       <td class="n ${s.cagr >= 0 ? 'pos' : 'neg'}">${pct(s.cagr)}</td><td class="n">${pct(s.tot, 0)}</td>
       <td class="n neg">${pct(s.mdd)}</td><td class="n">${s.sharpe?.toFixed(2) ?? '-'}</td>
       <td class="n">${full ? usd(r.final) : usd(D.capital * s.fin)}</td>
@@ -230,8 +238,8 @@ function initEq() {
     if (!D.equity[k]) continue;
     on[k] = true;
     const w = k === 's5a' ? 2.5 : k === 'SPY' ? 1.5 : 1.6;
-    eqSeries[k] = mainChart.addLineSeries({color:C[k], lineWidth:w, lineStyle: k === 'SPY' ? 2 : 0, priceLineVisible:false, lastValueVisible:true, title:''});
-    ddSeries[k] = ddChart.addLineSeries({color:C[k], lineWidth:1, priceLineVisible:false, lastValueVisible:false});
+    eqSeries[k] = mainChart.addLineSeries({color:C[k], lineWidth:w, lineStyle: LS[k], priceLineVisible:false, lastValueVisible:true, title:''});
+    ddSeries[k] = ddChart.addLineSeries({color:C[k], lineWidth:1, lineStyle: LS[k], priceLineVisible:false, lastValueVisible:false});
   }
   let sync = false;
   const link = (a, b) => a.timeScale().subscribeVisibleLogicalRangeChange(r => { if (sync || !r) return; sync = true; b.timeScale().setVisibleLogicalRange(r); sync = false; });
@@ -261,7 +269,7 @@ async function loadTicker(t) {
   if (curT !== t) return;
   const {bars, marks} = cache[t];
   cSeries.setData(bars.map(b => ({time:b[0], open:b[1], high:b[2], low:b[3], close:b[4]})));
-  vSeries.setData(bars.map(b => ({time:b[0], value:b[5], color: b[4] >= b[1] ? 'rgba(240,68,82,.35)' : 'rgba(61,139,255,.35)'})));
+  vSeries.setData(bars.map(b => ({time:b[0], value:b[5], color: b[4] >= b[1] ? 'rgba(236,236,236,.28)' : 'rgba(110,110,110,.35)'})));
   [20, 60, 120].forEach((n, i) => maS[i].setData(sma(bars, n)));
   const avail = Object.keys(marks);
   if (!marks[curK]) curK = ['s5a','s4','s2','s3'].find(k => marks[k]) || curK;
@@ -269,8 +277,8 @@ async function loadTicker(t) {
   $('stratSeg').querySelectorAll('button:not([disabled])').forEach(b => b.onclick = () => { curK = b.dataset.k; loadTicker(curT); });
   const have = new Set(bars.map(b => b[0])), tr = (marks[curK] || []).filter(m => have.has(m[0]));
   cSeries.setMarkers(tr.map(m => m[1] === 'B'
-    ? {time:m[0], position:'belowBar', color:'#ffd24a', shape:'arrowUp', size:1}
-    : {time:m[0], position:'aboveBar', color: m[4] >= 0 ? '#f04452' : '#3d8bff', shape:'arrowDown', size:1}));
+    ? {time:m[0], position:'belowBar', color:'#ffffff', shape:'arrowUp', size:1}
+    : {time:m[0], position:'aboveBar', color: m[4] >= 0 ? '#cfcfcf' : '#6e6e6e', shape:'arrowDown', size:1}));
   cChart.timeScale().fitContent();
   const sells = tr.filter(m => m[1] === 'S'), pnl = sells.reduce((a, m) => a + (m[4] || 0), 0), wins = sells.filter(m => m[4] > 0).length;
   $('trSum').innerHTML = `<span><b>${esc(t)}</b> ${SNAME[curK] || ''}</span><span>매매 <b class="num">${tr.length}</b>회</span><span>매도 승률 <b class="num">${sells.length ? Math.round(wins/sells.length*100) : 0}%</b></span><span>실현손익 <b class="num ${pnl >= 0 ? 'pos' : 'neg'}">${pnl >= 0 ? '+' : ''}${usd(pnl).replace('$-', '-$')}</b></span>`;
@@ -280,14 +288,14 @@ async function loadTicker(t) {
 
 function initSt() {
   cChart = LightweightCharts.createChart($('candle'), base);
-  cSeries = cChart.addCandlestickSeries({upColor:'#f04452', downColor:'#3d8bff', borderVisible:false, wickUpColor:'#f04452', wickDownColor:'#3d8bff'});
+  cSeries = cChart.addCandlestickSeries({upColor:'#111111', downColor:'#8c8c8c', borderVisible:true, borderUpColor:'#ececec', borderDownColor:'#8c8c8c', wickUpColor:'#ececec', wickDownColor:'#8c8c8c'});
   vSeries = cChart.addHistogramSeries({priceScaleId:'vol', priceFormat:{type:'volume'}, priceLineVisible:false, lastValueVisible:false});
   cChart.priceScale('vol').applyOptions({scaleMargins:{top:.82, bottom:0}});
   cChart.priceScale('right').applyOptions({scaleMargins:{top:.06, bottom:.22}});
-  maS = ['#ffd24a', '#34c77b', '#b48cff'].map(c => cChart.addLineSeries({color:c, lineWidth:1, priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false}));
+  maS = ['#ffffff', '#9a9a9a', '#5c5c5c'].map(c => cChart.addLineSeries({color:c, lineWidth:1, priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false}));
   cChart.subscribeCrosshairMove(p => {
     const d = p.time && p.seriesData.get(cSeries);
-    $('stLegend').innerHTML = d ? `<span class="num">${esc(p.time)}</span><span>시 <b class="num">${d.open.toFixed(2)}</b></span><span>고 <b class="num">${d.high.toFixed(2)}</b></span><span>저 <b class="num">${d.low.toFixed(2)}</b></span><span>종 <b class="num ${d.close >= d.open ? 'pos' : 'neg'}">${d.close.toFixed(2)}</b></span>` : '<span>MA <b style="color:#ffd24a">20</b> <b style="color:#34c77b">60</b> <b style="color:#b48cff">120</b></span>';
+    $('stLegend').innerHTML = d ? `<span class="num">${esc(p.time)}</span><span>시 <b class="num">${d.open.toFixed(2)}</b></span><span>고 <b class="num">${d.high.toFixed(2)}</b></span><span>저 <b class="num">${d.low.toFixed(2)}</b></span><span>종 <b class="num ${d.close >= d.open ? 'pos' : 'neg'}">${d.close.toFixed(2)}</b></span>` : '<span>MA <b style="color:#ffffff">20</b> <b style="color:#9a9a9a">60</b> <b style="color:#5c5c5c">120</b></span>';
   });
   $('tk').innerHTML = D.stocks.map(s => `<option value="${esc(s.t)}">${esc(s.t)}  (${s.n}회${s.src === 'tiingo' ? ', 상장폐지 ' + esc(s.last.slice(0, 4)) : ''})</option>`).join('');
   $('tk').onchange = () => loadTicker($('tk').value);
@@ -363,44 +371,62 @@ function initPa() {
   }
 }
 
-// ----- 순위: 수익 순위 / 손해 적은 순위 -----
-function board(title, note, rows, valKey, fmtVal, barMax, invert) {
-  // rows: [{k,label,val,ret,mdd,extra}] - SPY 는 기준으로 표시, 순위 번호 없음
-  const ranked = rows.filter(r => r.k !== 'SPY').sort((a, b) => invert ? b[valKey] - a[valKey] : b[valKey] - a[valKey]);
-  const spy = rows.find(r => r.k === 'SPY');
-  const one = (r, n) => {
-    const v = r[valKey] ?? 0, w = Math.min(100, Math.abs(v) / barMax * 100);
-    const col = invert ? (v > -0.2 ? 'var(--up)' : v > -0.35 ? '#ff9f43' : 'var(--dn)') : (v >= 0 ? 'var(--up)' : 'var(--dn)');
-    return `<div class="rk${n === 1 ? ' first' : ''}${r.k === 'SPY' ? ' base' : ''}">
-      <div class="no">${n ?? '-'}</div>
-      <div class="nm"><span class="sw" style="background:${C[r.k]}"></span>${esc(r.label)}${r.k === 'SPY' ? '<span class="tag">기준</span>' : ''}</div>
-      <div class="val" style="color:${invert ? 'var(--ink)' : col}">${fmtVal(v)}</div>
-      <div class="sub2"><div class="bt"><i style="left:0;width:${w}%;background:${col}"></i></div><span>${r.extra}</span></div>
-    </div>`;
-  };
-  return `<div class="panel"><h3>${title}<small>${note}</small></h3>${ranked.map((r, i) => one(r, i + 1)).join('')}${spy ? one(spy, null) : ''}</div>`;
+// ----- 순위 + 실전 투입 검증 -----
+const NEED_DAYS = 60;
+let rkSort = 'ret';
+function lineKey(k) {  // 범례용 선 모양 (무채색 + 선 종류)
+  const da = {0:'', 1:'1 3', 2:'6 4', 3:'10 5', 4:'1 6'}[LS[k]];
+  return `<svg viewBox="0 0 26 6"><line x1="0" y1="3" x2="26" y2="3" stroke="${C[k]}" stroke-width="${k === 's5a' ? 2.5 : 1.6}" stroke-dasharray="${da}"/></svg>`;
 }
-
 function initRk() {
-  if (PA && PA.all) {
-    const rows = Object.entries(PA.all).map(([k, v]) => ({k, label: v.label, ret: v.ret, mdd: v.mdd,
-      extra: `평가 ${usd(v.final)}${v.trades != null ? `, 매매 ${v.trades}회` : ''}`}));
-    const days = PA.dates.length;
-    $('rkLive').innerHTML = `<div class="rkhead"><h2>지금 가상계좌 순위</h2><span>${esc(PA.start)}부터 ${days}거래일, 전략마다 300만 원(${usd(PA.capital)})씩 같은 날 시작</span></div>
-      <div class="board">` +
-      board('수익 순위', '높을수록 좋음', rows.map(r => ({...r})), 'ret', x => signed(x), Math.max(.05, ...rows.map(r => Math.abs(r.ret || 0))), false) +
-      board('손해 적은 순위', '최대낙폭이 작을수록 좋음', rows.map(r => ({...r, extra: `수익 ${signed(r.ret)}`})), 'mdd', x => pct(x), Math.max(.05, ...rows.map(r => Math.abs(r.mdd || 0))), true) +
-      `</div>`;
+  const keys = ORDER.filter(k => k !== 'SPY' && ((D && D.results[k]) || (PA && PA.all && PA.all[k])));
+  const days = PA && PA.dates ? PA.dates.length : 0;
+  const spyP = PA && PA.all ? PA.all.SPY : null;
+  const i3 = D ? Math.max(0, D.dates.findIndex(x => x >= String(+D.end.slice(0, 4) - 3) + D.end.slice(4))) : 0;
+  const spyY = D && D.results.SPY ? D.results.SPY.yearly || {} : {};
+  const row = k => {
+    const bt = D && D.results[k], pa = PA && PA.all ? PA.all[k] : null, r = {k, label: (bt || pa).label};
+    r.pret = pa ? pa.ret : null; r.pmdd = pa ? pa.mdd : null;
+    r.cagr = bt ? bt.cagr : null; r.mdd = bt ? bt.mdd : null;
+    r.r3 = D && D.equity[k] ? stats(D.equity[k], i3).cagr : null;
+    if (bt && bt.yearly && k !== 'SPY') { const ys = Object.keys(bt.yearly).filter(y => y in spyY); r.beat = ys.filter(y => bt.yearly[y] > spyY[y]).length; r.years = ys.length; }
+    if (k === 'SPY') return r;
+    const fail = [];
+    if (spyP && r.pret != null && r.pret < spyP.ret - 0.02) fail.push('가상 수익 SPY보다 2%p 이상 낮음');
+    if (r.mdd != null && r.mdd <= -0.40) fail.push('과거 최대낙폭 -40% 이상');
+    if (r.years && r.beat / r.years < 0.5) fail.push('SPY 이긴 해 절반 미만');
+    r.verdict = fail.length ? '보류' : days < NEED_DAYS ? `검증 중 ${days}/${NEED_DAYS}일` : '실전 후보';
+    r.why = fail.join(', ');
+    return r;
+  };
+  const rows = keys.map(row);
+  const spy = D && D.results.SPY || spyP ? row('SPY') : null;
+  const val = r => rkSort === 'ret' ? (r.pret ?? r.cagr ?? -9) : (r.pmdd ?? r.mdd ?? -9);
+  rows.sort((a, b) => val(b) - val(a));
+  const f = (x, d=1) => x == null ? '<span style="color:var(--mut)">-</span>' : signed(x, d);
+  const tr = (r, n) => `<tr class="${n === 1 ? 'first' : ''}${r.k === 'SPY' ? ' base' : ''}">
+    <td class="no">${n ?? ''}</td><td class="nm" data-r="${n ? n + '위' : '기준'}">${lineKey(r.k).replace('<svg', '<svg style="width:22px;height:6px;margin-right:8px;vertical-align:middle"')}${esc(r.label)}</td>
+    <td class="n" data-l="가상 수익">${f(r.pret)}</td><td class="n" data-l="가상 최대낙폭">${r.pmdd == null ? '-' : pct(r.pmdd)}</td>
+    <td class="n" data-l="SPY 이긴 해">${r.years ? `${r.beat}/${r.years}` : '-'}</td>
+    <td class="n" data-l="과거 연복리">${f(r.cagr)}</td><td class="n" data-l="과거 최대낙폭">${r.mdd == null ? '-' : pct(r.mdd)}</td><td class="n" data-l="최근 3년">${f(r.r3)}</td>
+    <td class="vd">${r.k === 'SPY' ? '<span style="color:var(--mut)">기준</span>' : `<span class="verdict${r.verdict === '실전 후보' ? ' go' : ''}" title="${esc(r.why)}">${esc(r.verdict)}</span>${r.why ? `<div style="color:var(--mut);font-size:12px;margin-top:4px;white-space:normal">${esc(r.why)}</div>` : ''}`}</td></tr>`;
+  $('rkLive').innerHTML = `<div class="rkhead"><h2>전략 순위와 실전 투입 검증</h2><span>${PA && PA.start ? `가상 운용 ${esc(PA.start)}부터 ${days}거래일` : '가상 운용 전'}${D ? `, 과거 백테스트 ${esc(D.start)} ~ ${esc(D.end)}` : ''}</span></div>
+    <div class="panel"><div class="bar"><div class="seg"><button id="srtR" aria-pressed="${rkSort === 'ret'}">수익 높은 순</button><button id="srtD" aria-pressed="${rkSort === 'dd'}">손실 적은 순</button></div>
+      <div class="legend">300만 원씩 같은 조건 (수수료 0.1%, 슬리피지 0.05%)</div></div>
+    <div class="scroll"><table class="vt"><thead><tr><th></th><th>전략</th><th class="n">가상 수익</th><th class="n">가상 최대낙폭</th><th class="n">SPY 이긴 해</th><th class="n">과거 연복리</th><th class="n">과거 최대낙폭</th><th class="n">최근 3년 연복리</th><th>판정</th></tr></thead>
+    <tbody>${rows.map((r, i) => tr(r, i + 1)).join('')}${spy ? tr(spy, null) : ''}</tbody></table></div></div>
+    <ul class="rules"><li>실전 후보 조건: 가상 운용 ${NEED_DAYS}거래일 이상, 가상 수익이 SPY보다 2%p 넘게 뒤지지 않음, 과거 최대낙폭 -40%보다 작음, 과거에 SPY를 이긴 해가 절반 이상.</li>
+    <li>과거 수치는 같은 자료로 규칙을 맞춘 결과라 실전에서는 낮아질 수 있음. 가상 운용 결과를 더 무겁게 볼 것.</li></ul>`;
+  $('srtR').onclick = () => { rkSort = 'ret'; initRk(); };
+  $('srtD').onclick = () => { rkSort = 'dd'; initRk(); };
+  if (PA && PA.all && days > 1 && !$('rkChart')) {
+    $('rkBt').innerHTML = `<div class="panel" style="margin-top:14px"><div class="bar"><div class="legend"><b>가상 운용 평가금액</b></div><div>${ORDER.filter(k => PA.all[k]).map(k => `<span class="lg">${lineKey(k)}${esc(PA.all[k].label.replace(/^\d+ /, '').replace(' (숫자 규칙)', ''))}</span>`).join('')}</div></div><div id="rkChart" style="height:min(42vh,380px)"></div></div>`;
+    const ch = LightweightCharts.createChart($('rkChart'), base);
+    for (const k of ORDER) { const v = PA.all[k]; if (!v) continue;
+      ch.addLineSeries({color:C[k], lineWidth:k === 's5a' ? 2.5 : 1.5, lineStyle:LS[k], priceLineVisible:false, lastValueVisible:false})
+        .setData(PA.dates.map((d, i) => ({time:d, value:v.equity[i]})).filter(x => x.value != null)); }
+    ch.timeScale().fitContent();
   }
-  if (D) {
-    const rows = ORDER.filter(k => D.results[k]).map(k => { const r = D.results[k]; return {k, label: r.label, cagr: r.cagr, mdd: r.mdd, ret: r.total_return,
-      extra: `${usd(D.capital)} -> ${usd(r.final)}, 샤프 ${r.sharpe.toFixed(2)}`}; });
-    $('rkBt').innerHTML = `<div class="rkhead"><h2>과거 백테스트 순위</h2><span>${esc(D.start)} ~ ${esc(D.end)}, 300만 원 시작, 결과 ${esc(D.tag)}</span></div>
-      <div class="board">` +
-      board('수익 순위', '연복리 수익률', rows, 'cagr', x => signed(x), Math.max(...rows.map(r => Math.abs(r.cagr))), false) +
-      board('손해 적은 순위', '최대낙폭 (고점 대비 가장 크게 빠진 폭)', rows.map(r => ({...r, extra: `연복리 ${signed(r.cagr)}`})), 'mdd', x => pct(x), Math.max(...rows.map(r => Math.abs(r.mdd))), true) +
-      `</div>`;
-  } else $('rkBt').innerHTML = '<p class="note">과거 백테스트 결과는 Tiingo 다운로드가 끝난 뒤 자동으로 나옵니다.</p>';
 }
 
 const getJSON = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
