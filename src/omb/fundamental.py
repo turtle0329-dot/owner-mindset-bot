@@ -58,13 +58,14 @@ def monthly_snapshots(dates: pd.DatetimeIndex, cikmap: dict[str, int], tickers: 
                               left_on="date", right_on="sh_filed", direction="backward")
         else:
             m["shares"] = np.nan
+            m["sh_filed"] = pd.NaT
         m["ticker"] = t
         frames.append(m)
     if not frames:
         return pd.DataFrame()
     out = pd.concat(frames, ignore_index=True)
     keep = ["date", "ticker", "end", "net_income", "equity", "revenue", "fcf", "fcf_prev", "roe", "roe_pass_n",
-            "roe_years", "roe_avg5", "om", "gm", "om_stability", "de", "gw_ratio", "roic", "ni_growth3", "shares"]
+            "roe_years", "roe_avg5", "om", "gm", "om_stability", "de", "gw_ratio", "roic", "ni_growth3", "shares", "sh_filed"]
     return out[keep].set_index(["date", "ticker"]).sort_index()
 
 

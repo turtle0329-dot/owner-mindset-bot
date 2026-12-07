@@ -69,6 +69,28 @@ def _mark_missing(t: str, why: str) -> None:
     MISSING.write_text(json.dumps(m, indent=1, sort_keys=True))
 
 
+def last_complete_session() -> pd.Timestamp:
+    """뉴욕 기준 마지막으로 끝난 거래일 (16:30 이후면 오늘, 아니면 전 평일). 휴장일은 따로 안 봄."""
+    from zoneinfo import ZoneInfo
+    now = datetime.now(ZoneInfo("America/New_York"))
+    d = pd.Timestamp(now.date())
+    if now.weekday() >= 5 or (now.hour, now.minute) < (16, 30):
+        d -= pd.Timedelta(days=1)
+    while d.weekday() >= 5:
+        d -= pd.Timedelta(days=1)
+    return d
+
+
+def source(t: str) -> str:
+    p = _path(t)
+    if not p.exists():
+        return ""
+    with p.open() as f:
+        head = f.readline().strip().split(",")
+        row = f.readline().strip().split(",")
+    return row[head.index("source")] if "source" in head and len(row) == len(head) else ""
+
+
 def fetch_yahoo(t: str, start: str = "2000-01-01") -> pd.DataFrame | None:
     p1 = int(datetime.fromisoformat(start).replace(tzinfo=timezone.utc).timestamp())
     p2 = int(time.time()) + 86400
@@ -106,6 +128,7 @@ def fetch_yahoo(t: str, start: str = "2000-01-01") -> pd.DataFrame | None:
         "open": df["open"] * k, "high": df["high"] * k, "low": df["low"] * k,
         "close": adj, "volume": df["volume"] / factor, "raw_close": raw,
     })
+    out = out[out.index <= last_complete_session()]   # 장중 미완성 봉은 버림 (종가로 오인 방지)
     return out.dropna(subset=["close"])
 
 
@@ -254,7 +277,7 @@ def ensure_tiingo(tickers: list[str], *, start: str = "2000-01-01", log=print) -
 
 def update_recent(tickers: list[str], *, start: str = "2000-01-01", log=print) -> int:
     """Yahoo 로 받은 종목 중 최근 가격이 오래된 것만 다시 받기 (매일 가상매매용, Tiingo 안 씀)."""
-    cutoff = pd.Timestamp.today().normalize() - pd.Timedelta(days=1)
+    cutoff = last_complete_session()
     n = 0
     for i, t in enumerate(tickers):
         p = _path(t)

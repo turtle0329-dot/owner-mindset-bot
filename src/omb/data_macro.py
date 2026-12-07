@@ -15,9 +15,9 @@ SERIES = {
     "VIXCLS": 1,       # VIX
     "BAMLH0A0HYM2": 1, # 하이일드 스프레드 (신용 위험)
     "DTWEXBGS": 1,     # 달러지수
-    "UNRATE": 35,      # 실업률 (월간, 약 1달 지연)
+    "UNRATE": 40,      # 실업률 (월간, 약 1달 지연)
     "CPIAUCSL": 45,    # 소비자물가
-    "FEDFUNDS": 35,    # 기준금리
+    "FEDFUNDS": 40,    # 기준금리
 }
 PATH = DATA / "macro.csv"
 

@@ -182,3 +182,42 @@ def plan_orders(weights: dict[str, float], holdings: dict[str, float], prices: d
                     "target_qty": int(want), "have": have})
     out.sort(key=lambda o: o["side"] != "SELL")
     return out
+
+
+def send_orders(k: "KIS", orders: list[dict], excg: dict[str, str], send: bool, log=print,
+                wait_after_sells: float = 30.0) -> list[dict]:
+    """매도 먼저 보내고, 매도 대금이 들어올 시간을 준 뒤 주문가능 금액을 다시 읽어 매수 수량을 맞춤.
+    각 주문에 limit, result 를 채워 돌려줌."""
+    sells = [o for o in orders if o["side"] == "SELL"]
+    buys = [o for o in orders if o["side"] == "BUY"]
+    for o in sells + buys:
+        o["limit"] = round(o["price"] * (1.005 if o["side"] == "BUY" else 0.995), 2)
+        o["result"] = "계획만"
+    if not send:
+        return sells + buys
+    for o in sells:
+        try:
+            out = k.order(o["ticker"], "SELL", o["qty"], o["limit"], excg[o["ticker"]])
+            o["result"] = f"접수 {out.get('ODNO', '')}"
+        except Exception as e:  # 한 종목 실패해도 나머지는 계속
+            o["result"] = f"실패: {e}"
+    if sells and buys and wait_after_sells:
+        time.sleep(wait_after_sells)
+    cash = k.cash() if buys else 0.0
+    for o in buys:
+        q = min(o["qty"], math.floor(cash / o["limit"])) if o["limit"] > 0 else 0
+        if q <= 0:
+            o["result"] = f"건너뜀: 주문가능 ${cash:,.0f} 부족"
+            continue
+        if q < o["qty"]:
+            o["result"] = f"{o['qty']}주 -> {q}주로 축소 (주문가능 금액), "
+            o["qty"] = q
+        else:
+            o["result"] = ""
+        try:
+            out = k.order(o["ticker"], "BUY", q, o["limit"], excg[o["ticker"]])
+            o["result"] += f"접수 {out.get('ODNO', '')}"
+            cash -= q * o["limit"]
+        except Exception as e:
+            o["result"] += f"실패: {e}"
+    return sells + buys

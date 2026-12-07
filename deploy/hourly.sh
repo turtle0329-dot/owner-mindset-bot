@@ -9,7 +9,7 @@ if [ ! -f data/.full_fetch_done ]; then
   $PY -u -m omb.cli fetch --no-tiingo && touch data/.full_fetch_done
 fi
 $PY -u -m omb.cli fetch --tiingo-only
-LEFT=$($PY -c "import json;print(sum(v=='yahoo' for v in json.load(open('data/prices_missing.json')).values()))")
+LEFT=$($PY -c "import json,os;p='data/prices_missing.json';print(sum(v=='yahoo' for v in json.load(open(p)).values()) if os.path.exists(p) else 0)")
 echo "Tiingo 남은 종목 $LEFT"
 if [ "$LEFT" = "0" ] && [ ! -f reports/full_v2/summary.md ]; then
   $PY -u -m omb.cli fetch --no-tiingo        # 새로 받은 상장폐지 종목의 재무제표

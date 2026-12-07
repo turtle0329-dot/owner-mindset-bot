@@ -38,7 +38,7 @@ class Account:
         q = value / px
         fee = value * self.commission
         old = self.shares.get(t, 0.0)
-        self.avg_cost[t] = (self.avg_cost.get(t, 0.0) * old + px * q) / (old + q)
+        self.avg_cost[t] = (self.avg_cost.get(t, 0.0) * old + value + fee) / (old + q)   # 매수 수수료 포함
         self.shares[t] = old + q
         self.cash -= value + fee
         self.trades.append({"date": date, "ticker": t, "side": "BUY", "shares": q, "price": px,

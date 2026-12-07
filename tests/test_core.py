@@ -16,7 +16,7 @@ def test_account_fees_and_avg_cost():
     a.execute("d1", [Order("buy_value", "X", 500)], lambda t: 10.0)
     assert abs(a.shares["X"] - 50) < 1e-9
     a.execute("d2", [Order("buy_value", "X", 200)], lambda t: 20.0)
-    assert abs(a.avg_cost["X"] - 700 / 60) < 1e-9
+    assert abs(a.avg_cost["X"] - 700 * 1.001 / 60) < 1e-9   # 평균단가에 매수 수수료 포함
     a.execute("d3", [Order("sell_shares", "X", 20)], lambda t: 20.0)
     assert abs(a.shares["X"] - 40) < 1e-9
     assert a.trades[-1]["pnl"] > 0

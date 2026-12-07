@@ -13,7 +13,7 @@ import json
 from datetime import datetime
 
 from .backtest import ALL, run_strategy
-from .broker_kis import KIS, plan_orders
+from .broker_kis import KIS, plan_orders, send_orders
 from .config import DATA
 from .market import Market
 
@@ -59,6 +59,7 @@ def run(cfg: dict, key: str = "s5a", send: bool = False, log=print) -> list[dict
     orders = plan_orders(w, qty, prices, cash)
     if not orders:
         log("주문 없음 (목표와 차이 작음)")
+    orders = send_orders(k, orders, excg, send, log)
     LOG.parent.mkdir(parents=True, exist_ok=True)
     new = not LOG.exists()
     with LOG.open("a", newline="") as f:
@@ -66,19 +67,9 @@ def run(cfg: dict, key: str = "s5a", send: bool = False, log=print) -> list[dict
         if new:
             wr.writerow(["time", "strategy", "ticker", "side", "qty", "limit", "sent", "result"])
         for o in orders:
-            # 지정가: 매수 +0.5%, 매도 -0.5% (모의투자는 지정가만 가능, 체결 쉽게)
-            limit = o["price"] * (1.005 if o["side"] == "BUY" else 0.995)
-            res = "계획만"
-            if send:
-                try:
-                    out = k.order(o["ticker"], o["side"], o["qty"], limit, excg[o["ticker"]])
-                    res = f"접수 {out.get('ODNO', '')}"
-                except Exception as e:  # 한 종목 실패해도 나머지는 계속
-                    res = f"실패: {e}"
-            log(f"  {o['side']:4s} {o['ticker']:6s} {o['qty']:>5d}주 @ {limit:,.2f} (보유 {o['have']:.0f} -> 목표 {o['target_qty']}) {res}")
+            log(f"  {o['side']:4s} {o['ticker']:6s} {o['qty']:>5d}주 @ {o['limit']:,.2f} (보유 {o['have']:.0f} -> 목표 {o['target_qty']}) {o['result']}")
             wr.writerow([datetime.now().isoformat(timespec="seconds"), key, o["ticker"], o["side"], o["qty"],
-                         f"{limit:.2f}", int(send), res])
-            o["limit"], o["result"] = round(limit, 2), res
+                         f"{o['limit']:.2f}", int(send), o["result"]])
     SNAP.write_text(json.dumps({   # 오너뷰 사이트용 (주문 직전 잔고 + 이번 주문)
         "time": datetime.now().isoformat(timespec="minutes"), "asof": asof, "cash": round(cash, 2),
         "equity": round(equity, 2),

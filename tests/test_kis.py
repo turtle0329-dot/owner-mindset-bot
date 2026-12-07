@@ -54,3 +54,24 @@ def test_kis_client_paper_tr_ids(monkeypatch, tmp_path):
     assert "VTTT1002U" in tr and "VTTT1001U" in tr and "VTTS3007R" in tr
     sell = [c[1] for c in calls if c[0] == "VTTT1001U"][0]
     assert sell["SLL_TYPE"] == "00" and sell["ORD_DVSN"] == "00" and sell["CANO"] == "12345678"
+
+
+def test_send_orders_scales_buys_to_cash():
+    class K:
+        def __init__(self):
+            self.sent = []
+
+        def order(self, t, side, q, limit, ex):
+            self.sent.append((t, side, q))
+            return {"ODNO": "1"}
+
+        def cash(self):
+            return 1000.0
+
+    k = K()
+    orders = [{"ticker": "A", "side": "BUY", "qty": 10, "price": 100.0},
+              {"ticker": "B", "side": "SELL", "qty": 2, "price": 50.0}]
+    out = broker_kis.send_orders(k, orders, {"A": "NASD", "B": "NYSE"}, True, wait_after_sells=0)
+    assert k.sent[0][1] == "SELL"                       # 매도 먼저
+    assert k.sent[1] == ("A", "BUY", 9)                 # $1000 / $100.5 -> 9주로 축소
+    assert out[1]["qty"] == 9

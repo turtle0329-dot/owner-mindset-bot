@@ -41,14 +41,19 @@ class Market:
         self.closef = self.close.ffill()
         # 지수 구성 여부 (그날 실제 S&P500 종목 + 가격 있음)
         self.member = uni.membership(idx, have).reindex(columns=self.tickers, fill_value=False)
-        self.member &= self.close.notna()
+        self.member &= self.close.ffill(limit=5).notna()
         # 기술 점수
         log("기술적 지표 계산 중...")
         self.tech, self.parts = tech_score(self.open, self.high, self.low, self.close, self.volume)
         self.sma50 = self.parts["sma50"]
         self.sma200 = self.parts["sma200"]
         self.mom12_1 = self.closef.shift(21) / self.closef.shift(252) - 1
-        self.adv60 = (self.raw * self.volume).rolling(60, min_periods=20).mean()
+        # 거래대금: Yahoo 는 실제 주가 x 실제 거래량, Tiingo 는 조정 주가 x 조정 거래량 (분할 배수가 상쇄)
+        tiingo = [t for t in self.tickers if data_prices.source(t) == "tiingo"]
+        dv = self.raw * self.volume
+        if tiingo:
+            dv[tiingo] = self.close[tiingo] * self.volume[tiingo]
+        self.adv60 = dv.rolling(60, min_periods=20).mean()
         self.vol252 = self.close.pct_change(fill_method=None).rolling(252, min_periods=120).std() * np.sqrt(252)
         # 월초 (첫 거래일)
         m = idx.to_period("M")
@@ -138,7 +143,14 @@ class Market:
         if len(self.snap) and date in self.snap.index.get_level_values(0):
             s = self.snap.loc[date].reindex(names)
             df = df.join(s)
-            df["mcap"] = df["raw"] * df["shares"]
+            # 공시 당시 시총 x 이후 주가 수익률: 액면분할 후 옛 주식수 x 새 주가로 시총이 1/10 되는 문제 방지
+            pos = self.idx.searchsorted(pd.to_datetime(df["sh_filed"]).fillna(date), side="right") - 1
+            pos = np.clip(pos, 0, i)
+            cols = [self.col[t] for t in df.index]
+            raw_f = self.raw.values[pos, cols]
+            adj_f = self.closef.values[pos, cols]
+            adj_n = self.closef.values[i, cols]
+            df["mcap"] = df["shares"] * raw_f * (adj_n / adj_f)
         else:
             df["mcap"] = np.nan
         # 시총 없는 종목은 거래대금으로 추정

@@ -6,8 +6,7 @@ PY=/opt/omb/venv/bin/python
 echo "== $(date -u +%F' '%H:%M) UTC"
 [ -f data/.full_fetch_done ] || { echo "전체 자료 받기 전: 건너뜀"; exit 0; }
 $PY -u -m omb.cli update --weekly
-LAST=$(ls -td reports/*/ 2>/dev/null | head -1)
-if [ -f reports/full_v2/summary.md ] && { [ -z "$LAST" ] || [ -n "$(find "$LAST" -maxdepth 0 -mtime +30)" ]; }; then
+if [ -f reports/full_v2/summary.json ] && [ -n "$(find reports/full_v2/summary.json -mtime +30)" ]; then
   TAG=bt_$(date -u +%Y%m)
   $PY -u -m omb.cli backtest --tag $TAG && rm -rf reports/full_v2.old && mv reports/full_v2 reports/full_v2.old && mv reports/$TAG reports/full_v2
 fi

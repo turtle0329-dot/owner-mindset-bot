@@ -38,8 +38,9 @@ def run_strategy(strat, mkt: Market, capital: float, cfg: dict, log=print):
             acct.execute(date, pending, px)
             pending = []
         for t in list(acct.shares):
-            if mkt.last_i.get(t, -1) < i:  # 데이터 종료 = 상장폐지/편출 후 거래 종료
-                last = closef_v[mkt.last_i[t], col[t]]
+            li = mkt.last_i.get(t, -1)
+            if li < i and li < len(mkt.idx) - 6:  # 데이터 종료 = 상장폐지 (최근 5일 공백은 갱신 누락일 수 있어 제외)
+                last = closef_v[li, col[t]]
                 acct._sell(mkt.idx[mkt.last_i[t]], t, acct.shares[t], float(last), "상장폐지/거래 종료: 마지막 가격 청산")
         prices = {t: float(closef_v[i, col[t]]) for t in acct.shares}
         val = acct.value(prices)

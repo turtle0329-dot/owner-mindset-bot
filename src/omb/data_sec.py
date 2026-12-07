@@ -231,8 +231,9 @@ def fundamentals(cik: int, refresh: bool = False) -> tuple[pd.DataFrame, pd.Data
     fa, fs = FUND_DIR / f"{cik}.csv", FUND_DIR / f"{cik}_shares.csv"
     if not refresh and fa.exists():
         a = pd.read_csv(fa, parse_dates=["end", "filed"])
-        s = pd.read_csv(fs, parse_dates=["end", "filed"]) if fs.exists() else pd.DataFrame(columns=["end", "filed", "shares"])
-        return a, s
+        if a.empty or "filed_v2" in a.columns:   # v2: 항목별 공시일 반영. 옛 캐시는 다시 받음
+            s = pd.read_csv(fs, parse_dates=["end", "filed"]) if fs.exists() else pd.DataFrame(columns=["end", "filed", "shares"])
+            return a, s
     r = sec_get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json")
     FUND_DIR.mkdir(parents=True, exist_ok=True)
     if r.status_code != 200:
@@ -248,8 +249,15 @@ def fundamentals(cik: int, refresh: bool = False) -> tuple[pd.DataFrame, pd.Data
     for k, names in {**CONCEPTS, **INSTANT}.items():
         if k == "net_income":
             continue
-        d = _pick(g, names, k in INSTANT)
-        table = table.merge(d[["end", "val"]].rename(columns={"val": k}), on="end", how="left")
+        d = _pick(g, names, k in INSTANT).drop_duplicates("end")
+        table = table.merge(d[["end", "val", "filed"]].rename(columns={"val": k, "filed": f"_f_{k}"}), on="end", how="left")
+    # 행을 쓸 수 있는 날 = 그 행 항목 중 가장 늦게 처음 공시된 날 (뒤늦게 나온 값을 미리 쓰지 않게)
+    fcols = [c for c in table.columns if c.startswith("_f_")]
+    for c in fcols:
+        table[c] = pd.to_datetime(table[c])
+    table["filed"] = pd.concat([pd.to_datetime(table["filed"])] + [table[c] for c in fcols], axis=1).max(axis=1)
+    table = table.drop(columns=fcols)
+    table["filed_v2"] = 1
     table["eps"] = table["end"].map(
         _pick(g, ["EarningsPerShareDiluted", "EarningsPerShareBasic"], False, "USD/shares").set_index("end")["val"])
     table = table.sort_values("end")
