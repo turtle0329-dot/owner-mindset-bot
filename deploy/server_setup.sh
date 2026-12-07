@@ -1,6 +1,10 @@
 #!/bin/bash
 # VM 시작 스크립트 (root). 몇 번 실행해도 같은 결과.
 set -e
+if [ ! -f /swapfile ]; then  # e2-micro(1GB) 메모리 부족 대비
+  fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+  echo "/swapfile none swap sw 0 0" >> /etc/fstab
+fi
 apt-get update -q && apt-get install -y -q python3-venv git cron
 id omb >/dev/null 2>&1 || useradd -m -d /opt/omb omb
 APP=/opt/omb/app
