@@ -38,6 +38,10 @@ class OwnerCombined(Strategy):
         tb = mkt.month_table(i)
         eq = acct.value(prices)
         expo = mkt.exposure(i)
+        mode = c.get("expo_mode", "regime")      # regime: 거시 국면 / trend: SPY 200일선 / both: 둘 중 낮은 값
+        if mode in ("trend", "both"):
+            te = 1.0 if mkt.trend_ok(i) else c.get("trend_low", 0.3)
+            expo = te if mode == "trend" else min(expo, te)
         orders: list[Order] = []
         rank = buffett_rank(tb, c4)
         if rank.empty:  # 재무 자료 없는 기간: SPY 를 국면 비중만큼

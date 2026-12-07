@@ -53,7 +53,8 @@ def monthly_snapshots(dates: pd.DatetimeIndex, cikmap: dict[str, int], tickers: 
         m = pd.merge_asof(d, rows, left_on="date", right_on="filed", direction="backward")
         m = m[(m["date"] - m["end"]).dt.days <= 550]
         if sh is not None and len(sh):
-            sh = sh.dropna().sort_values("filed")
+            sh = sh.dropna()
+            sh = sh[sh["shares"] >= 1e6].sort_values("filed")   # 1주 같은 잘못된 표지 주식수 제외
             m = pd.merge_asof(m.sort_values("date"), sh[["filed", "shares"]].rename(columns={"filed": "sh_filed"}),
                               left_on="date", right_on="sh_filed", direction="backward")
         else:

@@ -9,7 +9,7 @@ import pandas as pd
 
 from ..account import Order
 from ..fundamental import broken, pct_rank, quality_pass
-from .base import Strategy
+from .base import Strategy, trend_exit
 
 
 def buffett_rank(tb: pd.DataFrame, cfg: dict) -> pd.DataFrame:
@@ -33,6 +33,9 @@ class BuffettQuality(Strategy):
         if i not in mkt.month_start:
             return []
         c = self.cfg["s4_buffett"]
+        ex = trend_exit(c, i, mkt, acct, prices)
+        if ex is not None:
+            return ex
         tb = mkt.month_table(i)
         rank = buffett_rank(tb, c)
         eq = acct.value(prices)

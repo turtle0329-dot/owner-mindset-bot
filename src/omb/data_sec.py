@@ -231,7 +231,7 @@ def fundamentals(cik: int, refresh: bool = False) -> tuple[pd.DataFrame, pd.Data
     fa, fs = FUND_DIR / f"{cik}.csv", FUND_DIR / f"{cik}_shares.csv"
     if not refresh and fa.exists():
         a = pd.read_csv(fa, parse_dates=["end", "filed"])
-        if a.empty or "filed_v2" in a.columns:   # v2: 항목별 공시일 반영. 옛 캐시는 다시 받음
+        if a.empty or ("filed_v2" in a.columns and a["filed_v2"].iloc[0] == 2):   # 항목별 공시일 반영. 옛 캐시는 다시 받음
             s = pd.read_csv(fs, parse_dates=["end", "filed"]) if fs.exists() else pd.DataFrame(columns=["end", "filed", "shares"])
             return a, s
     r = sec_get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json")
@@ -251,13 +251,15 @@ def fundamentals(cik: int, refresh: bool = False) -> tuple[pd.DataFrame, pd.Data
             continue
         d = _pick(g, names, k in INSTANT).drop_duplicates("end")
         table = table.merge(d[["end", "val", "filed"]].rename(columns={"val": k, "filed": f"_f_{k}"}), on="end", how="left")
-    # 행을 쓸 수 있는 날 = 그 행 항목 중 가장 늦게 처음 공시된 날 (뒤늦게 나온 값을 미리 쓰지 않게)
+    # 순이익과 같은 보고서(공시 120일 안)에 처음 나온 항목만 사용. 나중 보고서에서야 나온 값은 비워 둠
+    # (그 값을 순이익 공시일부터 쓰면 미래 자료를 미리 보는 셈)
     fcols = [c for c in table.columns if c.startswith("_f_")]
+    base_f = pd.to_datetime(table["filed"])
     for c in fcols:
-        table[c] = pd.to_datetime(table[c])
-    table["filed"] = pd.concat([pd.to_datetime(table["filed"])] + [table[c] for c in fcols], axis=1).max(axis=1)
+        late = pd.to_datetime(table[c]) > base_f + pd.Timedelta(days=120)
+        table.loc[late, c[3:]] = np.nan
     table = table.drop(columns=fcols)
-    table["filed_v2"] = 1
+    table["filed_v2"] = 2
     table["eps"] = table["end"].map(
         _pick(g, ["EarningsPerShareDiluted", "EarningsPerShareBasic"], False, "USD/shares").set_index("end")["val"])
     table = table.sort_values("end")

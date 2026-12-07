@@ -1,7 +1,8 @@
 """전략 2: 모멘텀 대장주. S&P500 시총 상위 50 중 12-1개월 수익률 상위 5개, 매달 교체."""
 from __future__ import annotations
 
-from .base import Strategy, rebalance_to
+from ..account import Order
+from .base import Strategy, rebalance_to, trend_exit
 
 
 class MomentumLeaders(Strategy):
@@ -9,12 +10,31 @@ class MomentumLeaders(Strategy):
     label = "모멘텀"
 
     def on_day(self, i, mkt, acct, prices):
+        c = self.cfg["s2_momentum"]
+        if c.get("stop_loss") and i not in mkt.month_start:   # 종목별 손절 (매일 확인)
+            out = []
+            for t in list(acct.shares):
+                px, avg = prices.get(t), acct.avg_cost.get(t)
+                if px and avg and px <= avg * (1 - c["stop_loss"]):
+                    out.append(Order("sell_all", t, reason=f"손절: 평균가 대비 {px / avg - 1:.1%}"))
+            return out
         if i not in mkt.month_start:
             return []
-        c = self.cfg["s2_momentum"]
+        ex = trend_exit(c, i, mkt, acct, prices)
+        if ex is not None:
+            return ex
         tb = mkt.month_table(i)
         big = tb.nlargest(c["top_by_size"], "size")
         ranked = big[big["mom"] > 0].sort_values("mom", ascending=False)
+        cap = c.get("sector_cap")
+        if cap:  # 같은 업종 최대 cap 개 (반도체 5종목 몰림 같은 위험 줄이기)
+            keep_i, cnt = [], {}
+            for t in ranked.index:
+                sec = ranked.at[t, "sector"] if "sector" in ranked else None
+                if cnt.get(sec, 0) < cap:
+                    keep_i.append(t)
+                    cnt[sec] = cnt.get(sec, 0) + 1
+            ranked = ranked.loc[keep_i]
         pick = ranked.head(c["picks"])
         keep = c.get("keep_rank")
         if keep:  # 보유 종목이 상위 keep 위 안이면 유지 (잦은 교체 줄이기)

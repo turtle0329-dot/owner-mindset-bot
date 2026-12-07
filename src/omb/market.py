@@ -94,6 +94,13 @@ class Market:
     def exposure(self, i: int) -> float:
         return float(self.cfg["regime"]["exposure"][self.regime.iloc[i]])
 
+    def trend_ok(self, i: int, days: int = 200) -> bool:
+        """시장 추세 필터: S&P500(SPY) 이 200일 평균선 위면 True."""
+        if not hasattr(self, "_spy_trend"):
+            spy = self.closef["SPY"]
+            self._spy_trend = (spy > spy.rolling(days, min_periods=days // 2).mean()).values
+        return bool(self._spy_trend[i])
+
     # ---------- 재무 ----------
     def _load_fundamentals(self):
         self.log("재무제표(SEC) 정리 중...")
