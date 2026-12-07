@@ -113,6 +113,15 @@ def _tiingo_use(t: str) -> None:
     TIINGO_LOG.write_text(json.dumps(d))
 
 
+TIINGO_ERRORS = DATA / "tiingo_errors.json"
+
+
+def _tiingo_error(t: str, why: str) -> None:
+    d = json.loads(TIINGO_ERRORS.read_text()) if TIINGO_ERRORS.exists() else {}
+    d[t] = why
+    TIINGO_ERRORS.write_text(json.dumps(d, indent=1))
+
+
 def tiingo_remaining() -> int:
     _, used = _tiingo_quota()
     return TIINGO_MONTHLY_LIMIT - len(used)
@@ -132,9 +141,11 @@ def fetch_tiingo(t: str, start: str = "2000-01-01") -> pd.DataFrame | None:
                  min_interval=1.0, headers=headers, params={"startDate": start, "resampleFreq": "daily"})
     _tiingo_use(t)
     if r.status_code != 200:
+        _tiingo_error(t, f"{r.status_code} {r.text[:120]}")
         return None
     rows = r.json()
     if not rows:
+        _tiingo_error(t, "200 empty")
         return None
     df = pd.DataFrame(rows)
     df.index = pd.to_datetime(df["date"]).dt.tz_localize(None).dt.normalize()
