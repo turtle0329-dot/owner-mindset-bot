@@ -5,6 +5,8 @@ XBRL 재무 데이터는 2009~2011년부터 있음 -> 재무 기반 전략은 �
 """
 from __future__ import annotations
 
+from . import data_prices
+
 import json
 import os
 import re
@@ -80,6 +82,8 @@ def cik_map(tickers: list[str], refresh: bool = False, log=print) -> dict[str, i
             m[t] = cur[key]
         elif t.upper().replace(".", "") in cur:
             m[t] = cur[t.upper().replace(".", "")]
+        elif t in data_prices.RENAMES and data_prices.RENAMES[t] in cur:
+            m[t] = cur[data_prices.RENAMES[t]]
         elif t in names:
             cik = _search_cik(names[t])
             if cik:

@@ -23,6 +23,16 @@ TIINGO_LOG = DATA / "tiingo_quota.json"
 TIINGO_MONTHLY_LIMIT = 480  # 무료 500종목/월, 여유분
 
 
+# 티커가 바뀐 회사: 옛 티커 -> 지금 티커 (같은 회사, Yahoo 에 전체 이력 있음)
+RENAMES = {
+    "ABC": "COR", "ANTM": "ELV", "BLL": "BALL", "ADS": "BFH", "FBHS": "FBIN", "FII": "FHI",
+    "FLT": "CPAY", "GPS": "GAP", "HFC": "DINO", "JEC": "J", "KORS": "CPRI", "NLOK": "GEN",
+    "SYMC": "GEN", "PEAK": "DOC", "HCP": "DOC", "PKI": "RVTY", "RE": "EG", "TMK": "GL",
+    "WLTW": "WTW", "CTL": "LUMN", "MYL": "VTRS", "HRS": "LHX", "DWDP": "DD", "UTX": "RTX",
+    "WYND": "TNL", "DDR": "SITC",
+}
+
+
 def yahoo_symbol(t: str) -> str:
     return t.replace(".", "-")
 
@@ -97,6 +107,13 @@ def fetch_yahoo(t: str, start: str = "2000-01-01") -> pd.DataFrame | None:
         "close": adj, "volume": df["volume"] / factor, "raw_close": raw,
     })
     return out.dropna(subset=["close"])
+
+
+def fetch_yahoo_any(t: str, start: str = "2000-01-01") -> pd.DataFrame | None:
+    df = fetch_yahoo(t, start)
+    if (df is None or len(df) <= 20) and t in RENAMES:
+        df = fetch_yahoo(RENAMES[t], start)
+    return df
 
 
 def _tiingo_quota() -> tuple[str, set]:
@@ -179,7 +196,7 @@ def ensure(tickers: list[str], *, start: str = "2000-01-01", refresh: bool = Fal
                                                (os.environ.get("TIINGO_API_KEY") or os.environ.get("TIINGO_VIA_PROXY"))):
             stats["missing"].append(t)
             continue
-        df = fetch_yahoo(t, start)
+        df = fetch_yahoo_any(t, start)
         if df is not None and len(df) > 20:
             _save(t, df, "yahoo")
             stats["yahoo"] += 1
@@ -211,6 +228,13 @@ def ensure_tiingo(tickers: list[str], *, start: str = "2000-01-01", log=print) -
     miss = _missing()
     todo = [t for t in tickers if not _path(t).exists() and miss.get(t) == "yahoo"]
     log(f"Tiingo 대상 {len(todo)}개, 예상 {len(todo) * TIINGO_INTERVAL / 3600:.1f}시간")
+    for i, t in enumerate(list(todo)):  # Yahoo 재시도 (일시 오류, 티커 변경)
+        df = fetch_yahoo_any(t, start)
+        if df is not None and len(df) > 20:
+            _save(t, df, "yahoo")
+            todo.remove(t)
+            stats["yahoo"] = stats.get("yahoo", 0) + 1
+    log(f"Yahoo 재시도로 {stats.get('yahoo', 0)}개 확보, Tiingo 대상 {len(todo)}개")
     for i, t in enumerate(todo):
         try:
             got = fetch_tiingo(t, start)
