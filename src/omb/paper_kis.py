@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 import csv
+import json
 from datetime import datetime
 
 from .backtest import ALL, run_strategy
@@ -17,6 +18,7 @@ from .config import DATA
 from .market import Market
 
 LOG = DATA / "kis_orders.csv"
+SNAP = DATA / "kis_snapshot.json"
 
 
 def target_weights(cfg: dict, key: str = "s5a", log=print) -> tuple[dict[str, float], str, list[str]]:
@@ -76,4 +78,11 @@ def run(cfg: dict, key: str = "s5a", send: bool = False, log=print) -> list[dict
             log(f"  {o['side']:4s} {o['ticker']:6s} {o['qty']:>5d}주 @ {limit:,.2f} (보유 {o['have']:.0f} -> 목표 {o['target_qty']}) {res}")
             wr.writerow([datetime.now().isoformat(timespec="seconds"), key, o["ticker"], o["side"], o["qty"],
                          f"{limit:.2f}", int(send), res])
+            o["limit"], o["result"] = round(limit, 2), res
+    SNAP.write_text(json.dumps({   # 오너뷰 사이트용 (주문 직전 잔고 + 이번 주문)
+        "time": datetime.now().isoformat(timespec="minutes"), "asof": asof, "cash": round(cash, 2),
+        "equity": round(equity, 2),
+        "holdings": [{"t": t, "qty": h["qty"], "avg": h["avg"], "px": prices.get(t), "value": round(h["qty"] * prices.get(t, 0), 2)}
+                     for t, h in hold.items()],
+        "orders": orders}, ensure_ascii=False))
     return orders

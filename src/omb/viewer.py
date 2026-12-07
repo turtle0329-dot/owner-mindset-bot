@@ -16,6 +16,7 @@ from . import data_prices
 ROOT = Path(__file__).resolve().parents[2]
 REPORTS = ROOT / "reports"
 TEMPLATE = Path(__file__).with_name("viewer_template.html")
+LWC = Path(__file__).with_name("static") / "lwc.js"   # TradingView Lightweight Charts 4.1.3 (Apache-2.0)
 STRATS = ["s1", "s2", "s3", "s4", "s5a"]
 CHART_STRATS = ["s2", "s4", "s5a", "s3"]   # 종목 차트에 매매 표시할 전략
 
@@ -83,6 +84,7 @@ def build(tag: str, n_stocks: int = 80) -> Path:
     }
     (out / "data.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
     shutil.copy(TEMPLATE, out / "index.html")
+    shutil.copy(LWC, out / "lwc.js")
     return out
 
 

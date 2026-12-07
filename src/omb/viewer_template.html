@@ -43,18 +43,74 @@ tbody tr.row:hover td{background:#1a2028}
 select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 10px;min-height:38px}
 .note{color:var(--mut);font-size:13px;margin-top:10px}
 #loading{color:var(--mut);padding:40px 0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.kpi .k{color:var(--mut);font-size:12.5px}
+.kpi .v{font:600 clamp(20px,2.4vw,28px)/1.2 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums;margin-top:4px;white-space:nowrap}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.wlist{padding:6px 12px 12px}
+.wrow{display:grid;grid-template-columns:4.5em minmax(0,1fr) 3.8em;gap:10px;align-items:center;padding:5px 0;font-size:14px}
+.wrow .tr{height:12px;background:#1c222a;border-radius:3px;overflow:hidden}
+.wrow .fill{height:100%;background:var(--acc)}
+.wrow .fill.cash{background:#4a525d}
+td.wt{white-space:normal;min-width:16em}
+td{vertical-align:top}
 @media(max-width:600px){h1{font-size:24px}th,td{padding:7px 6px;font-size:13px}#dd{height:110px}}
 </style>
 
 <div class="wrap">
   <header>
-    <div><h1>오너뷰 백테스트 차트</h1><div class="sub" id="sub">결과 파일을 불러오는 중</div></div>
+    <div><h1>오너뷰</h1><div class="sub" id="sub">결과 파일을 불러오는 중</div></div>
     <div class="tabs" role="tablist">
+      <button id="tabSg" aria-pressed="false" hidden>오늘 신호</button>
+      <button id="tabPa" aria-pressed="false" hidden>가상계좌</button>
       <button id="tabEq" aria-pressed="true">전략 자산 곡선</button>
       <button id="tabSt" aria-pressed="false">종목 차트</button>
     </div>
   </header>
   <div id="loading">data.json 불러오는 중...</div>
+
+  <section id="vSg" hidden>
+    <div class="kpis" id="sgKpi"></div>
+    <div class="two">
+      <div class="panel">
+        <div class="bar"><div class="legend"><b>5-A 목표 비중</b><span id="sgAsof"></span></div></div>
+        <div id="sgW" class="wlist"></div>
+      </div>
+      <div class="panel">
+        <div class="bar"><div class="legend"><b>다음 장 시가 주문</b><span>전날 장 마감 판단</span></div></div>
+        <div class="scroll"><table id="sgO"></table></div>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:14px">
+      <div class="bar"><div class="legend"><b>최근 3개월 매매 (백테스트 계좌)</b></div></div>
+      <div class="scroll" style="max-height:420px;overflow-y:auto"><table id="sgR"></table></div>
+    </div>
+  </section>
+
+  <section id="vPa" hidden>
+    <div class="kpis" id="paKpi"></div>
+    <div class="panel">
+      <div class="bar"><div class="legend" id="paLegend"><b>가상계좌 vs SPY</b></div></div>
+      <div id="paChart" style="height:min(46vh,420px)"></div>
+    </div>
+    <div class="two" style="margin-top:14px">
+      <div class="panel">
+        <div class="bar"><div class="legend"><b>보유 종목</b><span id="paCash"></span></div></div>
+        <div class="scroll"><table id="paPos"></table></div>
+      </div>
+      <div class="panel">
+        <div class="bar"><div class="legend"><b>매매 기록</b></div></div>
+        <div class="scroll" style="max-height:420px;overflow-y:auto"><table id="paTr"></table></div>
+      </div>
+    </div>
+    <div class="panel" id="kisBox" style="margin-top:14px" hidden>
+      <div class="bar"><div class="legend"><b>한투 모의계좌</b><span id="kisTime"></span></div></div>
+      <div class="scroll"><table id="kisT"></table></div>
+    </div>
+    <p class="note" id="paNote"></p>
+  </section>
 
   <section id="vEq" hidden>
     <div class="panel">
@@ -87,11 +143,12 @@ select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:
       <div class="bar"><div class="legend" id="trSum"></div></div>
       <div class="scroll" style="max-height:420px;overflow-y:auto"><table id="trades"></table></div>
     </div>
-    <p class="note">상승 빨강, 하락 파랑. 이동평균 20/60/120일. 매수는 봉 아래 화살표, 매도는 봉 위 화살표(수익 빨강, 손실 파랑). 매매가 많은 상위 종목만 들어 있습니다.</p>
+    <p class="note">차트: TradingView Lightweight Charts (tradingview.com). 상승 빨강, 하락 파랑. 이동평균 20/60/120일. 매수는 봉 아래 화살표, 매도는 봉 위 화살표(수익 빨강, 손실 파랑). 매매가 많은 상위 종목만 들어 있습니다.</p>
   </section>
 </div>
 
-<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script src="lwc.js"></script>
+<script>if (!window.LightweightCharts) document.write('<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"><\/script>');</script>
 <script>
 {
 const C = {SPY:'#8d96a1', s1:'#5ac8fa', s2:'#ff9f43', s3:'#b48cff', s4:'#34c77b', s5a:'#ffd24a'};
@@ -102,7 +159,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const pct = (x, d=1) => x == null || isNaN(x) ? '-' : (x*100).toFixed(d) + '%';
 const usd = x => '$' + Math.round(x).toLocaleString('en-US');
 const base = {autoSize:true, layout:{background:{color:'#151a20'}, textColor:'#8d96a1', fontFamily:'Inter Tight, sans-serif'},
-  grid:{vertLines:{color:'#1c222a'}, horzLines:{color:'#1c222a'}}, timeScale:{borderColor:'#252b34'},
+  grid:{vertLines:{color:'#1c222a'}, horzLines:{color:'#1c222a'}}, timeScale:{borderColor:'#252b34', minBarSpacing:0.05},
   rightPriceScale:{borderColor:'#252b34'}, crosshair:{mode:0}, localization:{locale:'ko-KR'}};
 let D, on = {}, i0 = 0, mainChart, ddChart, eqSeries = {}, ddSeries = {};
 
@@ -213,21 +270,87 @@ function initSt() {
   if (D.stocks.length) loadTicker(D.stocks[0].t);
 }
 
-let stInit = false;
-function show(eq) {
-  $('vEq').hidden = !eq; $('vSt').hidden = eq;
-  $('tabEq').setAttribute('aria-pressed', eq); $('tabSt').setAttribute('aria-pressed', !eq);
-  if (!eq && !stInit) { stInit = true; initSt(); }
-  location.hash = eq ? '' : 'stocks';
+const VIEWS = {signal:['tabSg','vSg'], paper:['tabPa','vPa'], strategies:['tabEq','vEq'], stocks:['tabSt','vSt']};
+const inited = {};
+let SG = null, PA = null;
+function show(name) {
+  if (!VIEWS[name] || $(VIEWS[name][0]).hidden) name = 'strategies';
+  for (const [k, [tab, sec]] of Object.entries(VIEWS)) { $(sec).hidden = k !== name; $(tab).setAttribute('aria-pressed', k === name); }
+  if (!inited[name]) {
+    inited[name] = true;
+    if (name === 'strategies' && D) initEq();
+    if (name === 'stocks' && D) initSt();
+    if (name === 'signal') initSg();
+    if (name === 'paper') initPa();
+  }
+  try { history.replaceState(null, '', '#' + name); } catch (e) {}
 }
-$('tabEq').onclick = () => show(true); $('tabSt').onclick = () => show(false);
+for (const [k, [tab]] of Object.entries(VIEWS)) $(tab).onclick = () => show(k);
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (VIEWS[h]) show(h); });
 
-fetch('data.json').then(r => r.json()).then(d => {
-  D = d; $('loading').hidden = true;
-  const cv = D.coverage || {};
-  $('sub').textContent = `${D.start} ~ ${D.end}, 시작 ${usd(D.capital)} (300만 원), 과거 S&P500 ${cv.stocks_total ?? '-'}종목 중 가격 ${cv.stocks_with_prices ?? '-'}개 (${pct(cv.stock_price_coverage, 0)}), 결과 ${D.tag}`;
-  $('vEq').hidden = false; initEq();
-  if (location.hash === '#stocks') show(false);
-}).catch(e => { $('loading').textContent = '결과 파일을 읽지 못했습니다: ' + e; });
+const kpi = (k, v, cls='') => `<div class="kpi"><div class="k">${esc(k)}</div><div class="v ${cls}">${v}</div></div>`;
+const signed = (x, d=1) => x == null ? '-' : (x >= 0 ? '+' : '') + pct(x, d);
+const RG = {risk_on:'상승 국면', neutral:'중립 국면', risk_off:'하락 국면'};
+
+function initSg() {
+  const s = SG;
+  $('sgAsof').textContent = `${s.asof} 장 마감 기준`;
+  $('sgKpi').innerHTML = kpi('시장 국면', esc(RG[s.regime] || s.regime)) + kpi('주식 비중 상한', pct(s.exposure, 0))
+    + kpi('보유 종목', s.weights.length + '개') + kpi('현금', pct(s.cash)) + kpi('다음 장 주문', s.orders.length + '건');
+  const mx = Math.max(...s.weights.map(x => x.w), s.cash, .01);
+  $('sgW').innerHTML = s.weights.map(x => `<div class="wrow"><b class="num">${esc(x.t)}</b><div class="tr"><div class="fill" style="width:${x.w/mx*100}%"></div></div><span class="num" style="text-align:right">${pct(x.w)}</span></div>`).join('')
+    + `<div class="wrow"><span style="color:var(--mut)">현금</span><div class="tr"><div class="fill cash" style="width:${s.cash/mx*100}%"></div></div><span class="num" style="text-align:right">${pct(s.cash)}</span></div>`;
+  const KN = {sell_all:'전량 매도', sell_shares:'일부 매도', buy_value:'매수', target_value:'비중 조정'};
+  $('sgO').innerHTML = s.orders.length ? `<thead><tr><th>종목</th><th>구분</th><th>이유</th></tr></thead><tbody>` + s.orders.map(o =>
+    `<tr><td><b>${esc(o.t)}</b></td><td class="${o.kind.startsWith('sell') ? 'neg' : 'pos'}">${KN[o.kind] || esc(o.kind)}</td><td class="wt">${esc(o.reason)}</td></tr>`).join('') + '</tbody>'
+    : '<tbody><tr><td style="color:var(--mut)">주문 없음. 보유 유지.</td></tr></tbody>';
+  $('sgR').innerHTML = tradeRows(s.recent);
+}
+
+function tradeRows(rows) {
+  return `<thead><tr><th>날짜</th><th>종목</th><th>구분</th><th class="n">체결가</th><th class="n">손익</th><th>이유</th></tr></thead><tbody>` +
+    rows.map(r => `<tr><td class="num">${esc(r.d)}</td><td><b>${esc(r.t)}</b></td><td class="${r.side === 'BUY' ? 'pos' : 'neg'}">${r.side === 'BUY' ? '매수' : '매도'}</td><td class="n">${(+r.px).toFixed(2)}</td><td class="n ${r.pnl > 0 ? 'pos' : r.pnl < 0 ? 'neg' : ''}">${r.side === 'SELL' ? (r.pnl >= 0 ? '+' : '') + (+r.pnl).toFixed(0) : ''}</td><td class="wt">${esc(r.reason)}</td></tr>`).join('') + '</tbody>';
+}
+
+function initPa() {
+  const p = PA, s = p.summary || {}, last = p.equity.at(-1) ?? p.capital, spyLast = p.spy.at(-1) ?? p.capital;
+  $('paKpi').innerHTML = kpi('시작', esc(p.start)) + kpi('평가금액', usd(last)) + kpi('수익률', signed(last/p.capital - 1), last >= p.capital ? 'pos' : 'neg')
+    + kpi('같은 기간 SPY', signed(spyLast/p.capital - 1), spyLast >= p.capital ? 'pos' : 'neg') + kpi('최대낙폭', pct(s.mdd), 'neg') + kpi('매매', (s.trades ?? 0) + '회');
+  $('paCash').textContent = `현금 ${usd(p.cash_usd ?? p.capital)}`;
+  $('paNote').textContent = `${p.start}부터 300만 원(${usd(p.capital)})으로 5-A 규칙을 매일 그대로 따라간 가상계좌입니다. 장 마감 후 판단, 다음 날 시가 체결, 수수료 0.1% + 슬리피지 0.05%. 갱신 ${p.built || ''}.`;
+  const ch = LightweightCharts.createChart($('paChart'), base);
+  const a = ch.addLineSeries({color:C.s5a, lineWidth:2.5, priceLineVisible:false});
+  const b = ch.addLineSeries({color:C.SPY, lineWidth:1.5, lineStyle:2, priceLineVisible:false});
+  a.setData(p.dates.map((d, i) => ({time:d, value:p.equity[i]})).filter(x => x.value != null));
+  b.setData(p.dates.map((d, i) => ({time:d, value:p.spy[i]})).filter(x => x.value != null));
+  ch.timeScale().fitContent();
+  $('paLegend').innerHTML = `<b>가상계좌 vs SPY</b><span><span class="sw" style="background:${C.s5a}"></span>5-A</span><span><span class="sw" style="background:${C.SPY}"></span>SPY</span>`;
+  $('paPos').innerHTML = p.positions.length ? `<thead><tr><th>종목</th><th class="n">수량</th><th class="n">평단</th><th class="n">현재가</th><th class="n">평가</th><th class="n">손익</th></tr></thead><tbody>` +
+    p.positions.sort((x, y) => y.value - x.value).map(x => `<tr><td><b>${esc(x.t)}</b></td><td class="n">${(+x.qty).toFixed(2)}</td><td class="n">${(+x.avg).toFixed(2)}</td><td class="n">${(+x.px).toFixed(2)}</td><td class="n">${usd(x.value)}</td><td class="n ${x.ret >= 0 ? 'pos' : 'neg'}">${signed(x.ret)}</td></tr>`).join('') + '</tbody>'
+    : '<tbody><tr><td style="color:var(--mut)">아직 보유 없음 (첫 매수는 월초 또는 다음 장 시가)</td></tr></tbody>';
+  $('paTr').innerHTML = p.trades.length ? tradeRows(p.trades) : '<tbody><tr><td style="color:var(--mut)">아직 매매 없음</td></tr></tbody>';
+  if (p.kis) {
+    const k = p.kis; $('kisBox').hidden = false;
+    $('kisTime').textContent = `${k.time}, 평가 ${usd(k.equity)}, 주문가능 ${usd(k.cash)}`;
+    $('kisT').innerHTML = `<thead><tr><th>종목</th><th class="n">수량</th><th class="n">평단</th><th class="n">현재가</th><th class="n">평가</th></tr></thead><tbody>` +
+      k.holdings.map(h => `<tr><td><b>${esc(h.t)}</b></td><td class="n">${h.qty}</td><td class="n">${(+h.avg).toFixed(2)}</td><td class="n">${h.px == null ? '-' : (+h.px).toFixed(2)}</td><td class="n">${usd(h.value)}</td></tr>`).join('') +
+      k.orders.map(o => `<tr><td colspan="5" class="wt" style="color:var(--mut)">주문 ${o.side === 'BUY' ? '매수' : '매도'} ${esc(o.ticker)} ${o.qty}주 @ ${o.limit}: ${esc(o.result || '')}</td></tr>`).join('') + '</tbody>';
+  }
+}
+
+const getJSON = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
+Promise.all([getJSON('data.json'), getJSON('signal.json'), getJSON('paper.json')]).then(([d, sg, pa]) => {
+  $('loading').hidden = true;
+  D = d; SG = sg; PA = pa;
+  if (sg) $('tabSg').hidden = false;
+  if (pa) $('tabPa').hidden = false;
+  if (!d) { $('tabEq').hidden = true; $('tabSt').hidden = true; }
+  if (d) {
+    const cv = D.coverage || {};
+    $('sub').textContent = `${D.start} ~ ${D.end}, 시작 ${usd(D.capital)} (300만 원), 과거 S&P500 ${cv.stocks_total ?? '-'}종목 중 가격 ${cv.stocks_with_prices ?? '-'}개 (${pct(cv.stock_price_coverage, 0)}), 결과 ${D.tag}`;
+  } else $('sub').textContent = '백테스트 결과는 아직 없음';
+  const want = location.hash.slice(1);
+  show(VIEWS[want] ? want : (sg ? 'signal' : 'strategies'));
+}).catch(e => { $('loading').textContent = '파일을 읽지 못했습니다: ' + e; });
 }
 </script>

@@ -11,3 +11,4 @@ if grep -q "^KIS_APP_KEY=" .env 2>/dev/null; then
 else
   echo "한투 키 없음: 건너뜀"
 fi
+[ -d /var/www/omb ] && OMB_SITE=/var/www/omb/site $PY -u -m omb.site   # 한투 주문 결과를 사이트에 반영

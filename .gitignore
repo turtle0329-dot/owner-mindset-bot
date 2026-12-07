@@ -5,3 +5,5 @@ __pycache__/
 data/
 reports/
 *.egg-info/
+site/
+site.new/

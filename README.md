@@ -51,6 +51,15 @@ PYTHONPATH=src python -m omb.cli kis-paper --send        # 모의계좌로 지�
 - 실전 계좌는 코드에서 막혀 있음 (모의투자 서버만 사용). 주문 기록: data/kis_orders.csv
 - 서버에서는 평일 14:45 UTC (뉴욕 장 시작 15~75분 후) 자동 실행
 
+## 오너뷰 사이트
+탭: 오늘 신호 (5-A 목표 비중, 다음 장 주문과 이유) / 가상계좌 (서버 첫 실행일부터 300만 원) / 전략 자산 곡선 / 종목 차트.
+매일 한국 07:00 갱신. 차트: TradingView Lightweight Charts 4.1.3 (Apache-2.0, src/omb/static).
+```bash
+sudo bash /opt/omb/app/deploy/caddy_setup.sh     # 기존 Caddy 사이트에 /omb 경로 + 아이디/비밀번호 연결
+sudo -u omb bash -c 'cd /opt/omb/app && OMB_SITE=/var/www/omb/site PYTHONPATH=src /opt/omb/venv/bin/python -m omb.site'   # 첫 생성
+```
+로컬: `PYTHONPATH=src python -m omb.site` -> ./site
+
 ## 서버 (Google Cloud)
 Cloud Shell 에서 한 줄 실행 (무료 등급 e2-micro VM, us-central1-a, 매시간 자료/Tiingo 이어 받기, 다 받으면 백테스트 1회, 평일 한투 모의투자):
 ```bash
