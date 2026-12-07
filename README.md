@@ -34,3 +34,11 @@ PYTHONPATH=src python -m omb.cli fetch       # 자료 받기 (Tiingo 무료는 �
 PYTHONPATH=src python -m omb.cli backtest    # 결과: reports/
 PYTHONPATH=src python -m omb.cli backtest --only s5a --stop 0.15   # 손절폭 비교
 ```
+
+## 서버 (Google Cloud)
+Cloud Shell 에서 한 줄 실행 (서울 e2-small VM 생성, 매시간 자료/Tiingo 이어 받기, 다 받으면 백테스트 1회):
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/turtle0329-dot/owner-mindset-bot/main/deploy/gcp_create.sh)
+gcloud compute ssh omb --zone asia-northeast3-a --command 'tail -20 /opt/omb/app/logs/hourly.log'        # 진행 상황
+gcloud compute ssh omb --zone asia-northeast3-a --command 'cat /opt/omb/app/reports/full_v2/summary.md'  # 결과
+```
