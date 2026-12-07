@@ -55,7 +55,7 @@ PYTHONPATH=src python -m omb.cli kis-paper --send        # 모의계좌로 지�
 탭: 오늘 신호 (5-A 목표 비중, 다음 장 주문과 이유) / 가상계좌 (서버 첫 실행일부터 300만 원) / 전략 자산 곡선 / 종목 차트.
 매일 한국 07:00 갱신. 차트: TradingView Lightweight Charts 4.1.3 (Apache-2.0, src/omb/static).
 ```bash
-sudo bash /opt/omb/app/deploy/caddy_setup.sh     # 기존 Caddy 사이트에 /omb 경로 + 아이디/비밀번호 연결
+sudo bash /opt/omb/app/deploy/caddy_setup.sh     # 별도 주소 https://omb.<서버IP>.sslip.io/ + 아이디/비밀번호 (기존 사이트는 그대로)
 sudo -u omb bash -c 'cd /opt/omb/app && OMB_SITE=/var/www/omb/site PYTHONPATH=src /opt/omb/venv/bin/python -m omb.site'   # 첫 생성
 ```
 로컬: `PYTHONPATH=src python -m omb.site` -> ./site
