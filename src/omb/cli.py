@@ -43,6 +43,24 @@ def cmd_update(a, cfg):
     n = data_prices.update_recent(etfs + sorted(cur), start="2003-01-01")
     data_macro.download(refresh=True)
     print(f"가격 갱신 {n}종목, 거시경제 갱신")
+    if a.weekly:
+        # 주 1회: S&P500 구성 변경, 현재 종목 재무제표(새 분기 공시), 버크셔 13F
+        uni = Universe.load(refresh=True)
+        cur = uni.members(pd.Timestamp.today().normalize())
+        data_prices.ensure(sorted(cur), start="2003-01-01", use_tiingo=False)   # 새로 편입된 종목 가격
+        cik = data_sec.cik_map(sorted(cur))
+        ciks = sorted({cik[t] for t in cur if t in cik})
+        data_sec.company_meta(ciks)
+        ok = 0
+        for i, c in enumerate(ciks):
+            try:
+                ok += data_sec.fundamentals(c, refresh=True) is not None
+            except Exception as e:
+                print(f"  재무 오류 CIK {c}: {e}")
+            if (i + 1) % 100 == 0:
+                print(f"  재무제표 갱신 {i + 1}/{len(ciks)}")
+        data_sec.berkshire_13f(refresh=True)
+        print(f"주간 갱신: S&P500 {len(cur)}종목, 재무제표 {ok}개사, 13F")
 
 
 def cmd_kis_check(a, cfg):
@@ -85,7 +103,8 @@ def main():
     b.add_argument("--end")
     b.add_argument("--stop", type=float, help="통합 전략 손절폭 (예: 0.15)")
     b.add_argument("--tag")
-    sub.add_parser("update", help="매일 가격/거시 갱신 (현재 S&P500 + ETF)")
+    u = sub.add_parser("update", help="매일 가격/거시 갱신 (현재 S&P500 + ETF)")
+    u.add_argument("--weekly", action="store_true", help="재무제표, S&P500 구성, 13F 까지 갱신")
     sub.add_parser("kis-check", help="한투 모의투자 연결 확인 (토큰, 잔고, 시세)")
     k = sub.add_parser("kis-paper", help="한투 모의계좌를 전략 목표 비중에 맞추기 (기본: 계획만)")
     k.add_argument("--strategy", default="s5a")

@@ -17,5 +17,6 @@ printf '%s\n' \
   "5 * * * * cd $APP && flock -n /tmp/omb.lock bash deploy/hourly.sh >> logs/hourly.log 2>&1" \
   "45 14 * * 1-5 cd $APP && flock -w 3000 /tmp/omb.lock bash deploy/daily.sh >> logs/daily.log 2>&1" \
   "0 22 * * 2-6 cd $APP && flock -w 3000 /tmp/omb.lock bash deploy/site.sh >> logs/site.log 2>&1" \
+  "0 3 * * 0 cd $APP && flock -w 3000 /tmp/omb.lock bash deploy/weekly.sh >> logs/weekly.log 2>&1" \
   | crontab -u omb -
 sudo -u omb touch $APP/.setup_done
