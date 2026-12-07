@@ -252,6 +252,28 @@ def ensure_tiingo(tickers: list[str], *, start: str = "2000-01-01", log=print) -
     return stats
 
 
+def update_recent(tickers: list[str], *, start: str = "2000-01-01", log=print) -> int:
+    """Yahoo 로 받은 종목 중 최근 가격이 오래된 것만 다시 받기 (매일 가상매매용, Tiingo 안 씀)."""
+    cutoff = pd.Timestamp.today().normalize() - pd.Timedelta(days=1)
+    n = 0
+    for i, t in enumerate(tickers):
+        p = _path(t)
+        if not p.exists():
+            continue
+        old = pd.read_csv(p, index_col=0, parse_dates=True)
+        if "source" in old and str(old["source"].iloc[-1]) != "yahoo":
+            continue
+        if old.index[-1] >= cutoff:
+            continue
+        df = fetch_yahoo_any(t, start)
+        if df is not None and len(df) > 20 and df.index[-1] > old.index[-1]:
+            _save(t, df, "yahoo")
+            n += 1
+        if (i + 1) % 100 == 0:
+            log(f"  가격 갱신 {i + 1}/{len(tickers)}")
+    return n
+
+
 def panel(tickers: list[str], field: str = "close", index: pd.DatetimeIndex | None = None) -> pd.DataFrame:
     cols = {}
     for t in tickers:

@@ -34,6 +34,31 @@ def cmd_fetch(a, cfg):
         data_sec.berkshire_13f()
 
 
+def cmd_update(a, cfg):
+    """매일: 현재 S&P500 + ETF 가격만 최신으로 (Tiingo 안 씀), 거시 갱신."""
+    import pandas as pd
+    uni = Universe.load()
+    cur = uni.members(pd.Timestamp.today().normalize())
+    etfs = sorted(set(ETF_EXTRA + cfg["s1_frontier"]["assets"] + SECTOR_ETF))
+    n = data_prices.update_recent(etfs + sorted(cur), start="2003-01-01")
+    data_macro.download(refresh=True)
+    print(f"가격 갱신 {n}종목, 거시경제 갱신")
+
+
+def cmd_kis_check(a, cfg):
+    from .broker_kis import KIS
+    k = KIS()
+    print(f"토큰 정상. 주문가능 ${k.cash():,.2f}")
+    for t, h in k.holdings().items():
+        print(f"  {t:6s} {h['qty']:>6.0f}주  평가 ${h['value']:,.0f}  평단 {h['avg']:.2f}")
+    print(f"AAPL 시세: {k.price('AAPL')}")
+
+
+def cmd_kis_paper(a, cfg):
+    from . import paper_kis
+    paper_kis.run(cfg, a.strategy, send=a.send)
+
+
 def cmd_backtest(a, cfg):
     from .backtest import run
     keys = a.only.split(",") if a.only else None
@@ -60,9 +85,15 @@ def main():
     b.add_argument("--end")
     b.add_argument("--stop", type=float, help="통합 전략 손절폭 (예: 0.15)")
     b.add_argument("--tag")
+    sub.add_parser("update", help="매일 가격/거시 갱신 (현재 S&P500 + ETF)")
+    sub.add_parser("kis-check", help="한투 모의투자 연결 확인 (토큰, 잔고, 시세)")
+    k = sub.add_parser("kis-paper", help="한투 모의계좌를 전략 목표 비중에 맞추기 (기본: 계획만)")
+    k.add_argument("--strategy", default="s5a")
+    k.add_argument("--send", action="store_true", help="실제로 모의투자 주문 전송")
     a = p.parse_args()
     cfg = load_config(a.config)
-    {"fetch": cmd_fetch, "backtest": cmd_backtest}[a.cmd](a, cfg)
+    {"fetch": cmd_fetch, "backtest": cmd_backtest, "update": cmd_update,
+     "kis-check": cmd_kis_check, "kis-paper": cmd_kis_paper}[a.cmd](a, cfg)
 
 
 if __name__ == "__main__":

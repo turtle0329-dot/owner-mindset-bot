@@ -54,6 +54,7 @@ def run_strategy(strat, mkt: Market, capital: float, cfg: dict, log=print):
         del need
     equity = pd.Series(dict(eq))
     trades = pd.DataFrame(acct.trades)
+    acct.pending = pending  # 마지막 날 장 마감 후 낸 주문 (다음 날 체결 예정) - 가상매매용
     return equity, trades, acct
 
 

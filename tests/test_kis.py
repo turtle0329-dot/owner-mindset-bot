@@ -1,0 +1,56 @@
+import json
+
+from omb import broker_kis
+from omb.broker_kis import plan_orders
+
+
+def test_plan_orders_sell_first_and_band():
+    w = {"AAPL": 0.5, "MSFT": 0.3}
+    hold = {"AAPL": 10, "XOM": 5}
+    px = {"AAPL": 100.0, "MSFT": 200.0, "XOM": 50.0}
+    o = plan_orders(w, hold, px, cash=750.0)   # 평가 2000
+    assert o[0]["side"] == "SELL" and o[0]["ticker"] == "XOM" and o[0]["qty"] == 5
+    d = {x["ticker"]: x for x in o}
+    assert d["MSFT"]["side"] == "BUY" and d["MSFT"]["qty"] == 3
+    assert "AAPL" not in d        # 목표 10주 = 보유 10주
+
+
+class _R:
+    def __init__(self, j, code=200):
+        self._j, self.status_code, self.text = j, code, json.dumps(j)
+
+    def json(self):
+        return self._j
+
+
+def test_kis_client_paper_tr_ids(monkeypatch, tmp_path):
+    monkeypatch.setattr(broker_kis, "TOKEN_FILE", tmp_path / "t.json")
+    monkeypatch.setattr(broker_kis, "EXCG_FILE", tmp_path / "e.json")
+    for k, v in {"KIS_APP_KEY": "k" * 10, "KIS_APP_SECRET": "s", "KIS_ACCOUNT": "12345678-01"}.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setattr(broker_kis.requests, "post", lambda *a, **kw: _R(
+        {"access_token": "T", "access_token_token_expired": "2099-01-01 00:00:00"}))
+    calls = []
+
+    class S:
+        def get(self, url, headers, params, timeout):
+            calls.append((headers["tr_id"], params))
+            if headers["tr_id"] == "HHDFS00000300":
+                return _R({"rt_cd": "0", "output": {"last": "190.5" if params["EXCD"] == "NAS" else ""}})
+            return _R({"rt_cd": "0", "output1": [], "output": {"ord_psbl_frcr_amt": "100000"}})
+
+        def post(self, url, headers, data, timeout):
+            calls.append((headers["tr_id"], json.loads(data)))
+            return _R({"rt_cd": "0", "output": {"ODNO": "1"}})
+
+    monkeypatch.setattr(broker_kis.requests, "Session", lambda: S())
+    k = broker_kis.KIS(min_interval=0)
+    assert k.url.startswith("https://openapivts")
+    assert k.price("AAPL") == (190.5, "NASD")
+    assert k.cash() == 100000.0
+    k.order("AAPL", "BUY", 3, 191.0, "NASD")
+    k.order("AAPL", "SELL", 3, 189.0, "NASD")
+    tr = [c[0] for c in calls]
+    assert "VTTT1002U" in tr and "VTTT1001U" in tr and "VTTS3007R" in tr
+    sell = [c[1] for c in calls if c[0] == "VTTT1001U"][0]
+    assert sell["SLL_TYPE"] == "00" and sell["ORD_DVSN"] == "00" and sell["CANO"] == "12345678"

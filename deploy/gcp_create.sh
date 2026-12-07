@@ -20,10 +20,16 @@ for i in $(seq 1 40); do
   gcloud compute ssh "$NAME" --zone "$ZONE" --command "test -f /opt/omb/app/.setup_done" >/dev/null 2>&1 && break
   sleep 15
 done
-echo "Tiingo 키를 입력하세요 (화면에 안 보입니다, 없으면 그냥 Enter):"
-read -rs KEY
-if [ -n "$KEY" ]; then
-  printf 'TIINGO_API_KEY=%s\n' "$KEY" | gcloud compute ssh "$NAME" --zone "$ZONE" \
+ENV=""
+ask() {  # $1 변수명, $2 설명. 입력은 화면에 안 보임, 없으면 Enter
+  echo "$2 (없으면 Enter):"; read -rs V; [ -n "$V" ] && ENV+="$1=$V"$'\n'; return 0
+}
+ask TIINGO_API_KEY "Tiingo 키"
+ask KIS_APP_KEY "한투 모의투자 앱키"
+ask KIS_APP_SECRET "한투 모의투자 앱시크리트"
+ask KIS_ACCOUNT "한투 모의투자 계좌번호 (12345678-01 형식)"
+if [ -n "$ENV" ]; then
+  printf '%s' "$ENV" | gcloud compute ssh "$NAME" --zone "$ZONE" \
     --command "sudo tee /opt/omb/app/.env >/dev/null && sudo chown omb /opt/omb/app/.env && sudo chmod 600 /opt/omb/app/.env"
 fi
 echo "더 큰 서버로 바꾸기 (자료 유지): gcloud compute instances stop $NAME --zone $ZONE && gcloud compute instances set-machine-type $NAME --zone $ZONE --machine-type e2-small && gcloud compute instances start $NAME --zone $ZONE"

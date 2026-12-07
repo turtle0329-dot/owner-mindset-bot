@@ -1,0 +1,13 @@
+#!/bin/bash
+# 평일 미국 장중 (cron 14:45 UTC = 뉴욕 9:45~10:45): 가격 갱신 -> 한투 모의계좌를 5-A 목표 비중에 맞춤
+cd /opt/omb/app
+export PYTHONPATH=src
+PY=/opt/omb/venv/bin/python
+echo "== $(date -u +%F' '%H:%M) UTC"
+[ -f data/.full_fetch_done ] || { echo "전체 자료 받기 전: 건너뜀"; exit 0; }
+$PY -u -m omb.cli update
+if grep -q "^KIS_APP_KEY=" .env 2>/dev/null; then
+  $PY -u -m omb.cli kis-paper --strategy s5a --send
+else
+  echo "한투 키 없음: 건너뜀"
+fi

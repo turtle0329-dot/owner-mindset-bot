@@ -35,8 +35,24 @@ PYTHONPATH=src python -m omb.cli backtest    # 결과: reports/
 PYTHONPATH=src python -m omb.cli backtest --only s5a --stop 0.15   # 손절폭 비교
 ```
 
+## 한투 모의투자 (미국 주식)
+한국투자증권 홈페이지 -> 트레이딩 -> 모의투자 신청 (리그: 해외주식), KIS Developers 에서 모의투자 앱키 발급 후 `.env`:
+```
+KIS_APP_KEY=모의투자 앱키
+KIS_APP_SECRET=모의투자 앱시크리트
+KIS_ACCOUNT=12345678-01
+```
+```bash
+PYTHONPATH=src python -m omb.cli update                  # 가격 최신으로
+PYTHONPATH=src python -m omb.cli kis-check               # 연결 확인
+PYTHONPATH=src python -m omb.cli kis-paper               # 5-A 목표 비중과 주문 계획만 출력
+PYTHONPATH=src python -m omb.cli kis-paper --send        # 모의계좌로 지정가 주문 (미국 장중에만)
+```
+- 실전 계좌는 코드에서 막혀 있음 (모의투자 서버만 사용). 주문 기록: data/kis_orders.csv
+- 서버에서는 평일 14:45 UTC (뉴욕 장 시작 15~75분 후) 자동 실행
+
 ## 서버 (Google Cloud)
-Cloud Shell 에서 한 줄 실행 (무료 등급 e2-micro VM, us-central1-a, 매시간 자료/Tiingo 이어 받기, 다 받으면 백테스트 1회):
+Cloud Shell 에서 한 줄 실행 (무료 등급 e2-micro VM, us-central1-a, 매시간 자료/Tiingo 이어 받기, 다 받으면 백테스트 1회, 평일 한투 모의투자):
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/turtle0329-dot/owner-mindset-bot/main/deploy/gcp_create.sh)
 gcloud compute ssh omb --zone us-central1-a --command 'tail -20 /opt/omb/app/logs/hourly.log'        # 진행 상황
