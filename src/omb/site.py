@@ -131,7 +131,7 @@ def build(out: Path | None = None, log=print) -> Path:
     if tmp.exists():
         shutil.rmtree(tmp)
     if tag:
-        v = viewer.build(tag)
+        v = viewer.build(tag, n_stocks=0)   # 종목 차트는 뺌 (간단하게)
         shutil.copytree(v, tmp)
     else:
         tmp.mkdir(parents=True)
