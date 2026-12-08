@@ -64,11 +64,18 @@ class BuffettQuality(Strategy):
                 if acct.shares[t] * prices.get(t, 0) > eq * 2.0 / c["picks"]:
                     orders.append(Order("target_value", t, eq / c["picks"], reason="비중 2배 초과: 일부 이익실현"))
         slots = c["picks"] - len(keep)
+        cap = c.get("sector_cap")
+        sec_n: dict = {}
+        for t in keep:
+            sec_n[tb.at[t, "sector"] if t in tb.index else None] = sec_n.get(tb.at[t, "sector"] if t in tb.index else None, 0) + 1
         for t in rank.index:
             if slots <= 0:
                 break
             if t in keep:
                 continue
+            if cap and sec_n.get(rank.at[t, "sector"], 0) >= cap:   # 같은 업종 최대 cap 개
+                continue
+            sec_n[rank.at[t, "sector"]] = sec_n.get(rank.at[t, "sector"], 0) + 1
             r = rank.loc[t]
             why = f"버핏 점수 {r['score']:.2f} (ROE5년 {r['roe_avg5']:.0%}, PER {r['per']:.1f}, PBR {r['pbr']:.1f}" \
                   + (", 버크셔 보유" if r["berkshire"] else "") + ")"
