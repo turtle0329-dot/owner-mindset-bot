@@ -21,6 +21,7 @@ s1_frontier:
   rebalance: monthly
 
 s2_momentum:
+  sector_cap: 1         # 같은 업종 1개만 (v3: 반도체 5종목 몰려 2026년 -52%). 2010~ 연복리 16.7% -> 20.6%, 낙폭 -52% -> -33%
   top_by_size: 50
   picks: 5
   lookback: 252
@@ -33,8 +34,9 @@ s3_technical:
   sell_score: -2        # v2: 0 이면 매매 과다 (6,443회 -> 1,524회, 연복리 4.4% -> 9.8%)
 
 s4_buffett:
-  picks: 10
-  keep_rank: 20         # 순위가 20위 밖으로 밀려야 교체 (경영자 마인드: 잦은 교체 금지)
+  picks: 20             # v3: 10. 20종목 + 업종당 4개로 2010~ 낙폭 -46% -> -41%
+  keep_rank: 40         # 순위가 40위 밖으로 밀려야 교체 (경영자 마인드: 잦은 교체 금지)
+  sector_cap: 4
   roe_min: 0.12
   roe_years: 5
   roe_years_pass: 4
@@ -42,14 +44,14 @@ s4_buffett:
   graham_per_pbr: 22.5
 
 s5_combined:
-  picks: 12
+  picks: 8              # v3: 12
   stop_loss: 0.10       # 평균 매수가 대비 -10% 전량 매도
   take_profit: 0.20     # 평균 매수가 대비 +20% 전량 익절 (null = 끔). 2010.6~ MDD -31% -> -22%
   take_profit_frac: 1.0 # 1.0 = 전량, 0.3334 = 1/3 분할 익절
   tech_sell: false      # 기술적 매도 끔 (v2 백테스트: 켜면 2010.6~ 연복리 8.4% -> 6.3%)
   sell_score: -2        # tech_sell: true 일 때만. 기술 점수 -2 이하면 1/3 분할매도 (v1: 0)
   selection: buffett_momentum  # buffett_momentum: 버핏 상위 pool 개 중 모멘텀 순 / blend: v1 합산 점수
-  pool: 30              # 버핏 점수 상위 몇 개를 후보로 둘지 (후보에서 빠져야 교체)
+  pool: 50              # 버핏 점수 상위 몇 개를 후보로 둘지 (v3: 30). 2010~ 연복리 6.2% -> 10.6%
   tranches: 3           # 3번 나눠 매수
   partial_sell: 0.3334  # 기술적 매도 신호 -> 1/3 매도
   sell_cooldown_days: 10
