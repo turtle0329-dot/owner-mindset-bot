@@ -34,5 +34,5 @@
 ## 순서
 1. Tiingo 완료 -> full_v2 결과 확인 (v4 설정으로 자동 실행) (서버 `sudo cat /opt/omb/app/reports/full_v2/summary.md`), 이 표 갱신
 2. 버핏 낙폭 (-41%), 우량+모멘텀/기술적 샤프 (SPY 0.87 미달) 추가 개선 검토
-4. 한투 모의투자 키 등록 후 kis-check, 60거래일 뒤 실전 후보 확인 -> 전용 계좌로 실전 (live.enabled)
-5. 5-B Claude 10-K 평가 (가상매매 전용, 월 $20 상한), 텔레그램 알림
+3. 한투 모의투자 키 등록 후 kis-check, 60거래일 뒤 실전 후보 확인 -> 전용 계좌로 실전 (live.enabled)
+4. 5-B Claude 10-K 평가 (가상매매 전용, 월 $20 상한), 텔레그램 알림
