@@ -125,7 +125,9 @@ function drawRank() {
   $('rkSub').textContent = (PA ? (days ? `가상 운용 ${PA.start}부터 ${days}거래일` : `가상 운용 ${PA.start} 시작, 다음 거래일 자료부터 집계`) : '가상 운용 전')
     + (D ? `, 백테스트 2010년 6월~${D.end.slice(0, 4)}년` : ', 백테스트 결과는 아직 없음');
   const L = V && V.live;
-  $('liveNote').textContent = L ? `실전: ${L.enabled ? '켜짐' : '꺼짐'}, 지금 기준 선정 ${L.picks.length ? L.picks.map(k => NAME[k]).join(', ') : '없음'}.` : '';
+  $('liveNote').innerHTML = L ? esc(`실전: ${L.enabled ? '켜짐' : '꺼짐'}, 지금 기준 선정 ${L.picks.length ? L.picks.map(k => NAME[k]).join(', ') : '없음'}.`)
+    + (L.status ? esc(` 실전 ${L.status.date} 시작, ${L.status.days}일째.`) : '')
+    + (L.stopped ? ` <span class="pick">중단됨: ${esc(L.stopped)}</span>` : L.status && L.status.warning ? ` <span class="pick">경고: ${esc(L.status.warning)}</span>` : '') : '';
   const rs = rows(), spy = rs.find(r => r.k === 'SPY'), list = rs.filter(r => r.k !== 'SPY');
   const key = r => sortBy === 'ret' ? (days ? r.pret : r.cagr) : (days ? r.pmdd : r.mdd);
   list.sort((a, b) => (key(b) ?? -9) - (key(a) ?? -9));

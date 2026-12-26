@@ -30,9 +30,16 @@ VERIFY = DATA / "verify.json"
 def breach(start: dict, equity: float, spy_now: float, days: int, lc: dict) -> str | None:
     """실전 중단 기준 확인. 닿았으면 이유, 아니면 None."""
     ret = equity / start["equity"] - 1
-    if ret <= -lc.get("stop_loss_pct", 0.15):
-        return f"손실 한도: 실전 시작 대비 {ret:.1%} (기준 -{lc.get('stop_loss_pct', 0.15):.0%})"
-    spy_ret = spy_now / start["spy"] - 1
+    if ret <= -lc.get("stop_loss_pct", 0.20):
+        return f"손실 한도: 실전 시작 대비 {ret:.1%} (기준 -{lc.get('stop_loss_pct', 0.20):.0%})"
+    if lc.get("lag_action", "warn") == "stop" and lag_warning(start, equity, spy_now, days, lc):
+        return lag_warning(start, equity, spy_now, days, lc)
+    return None
+
+
+def lag_warning(start: dict, equity: float, spy_now: float, days: int, lc: dict) -> str | None:
+    """SPY 대비 부진 (기본은 경고만, lag_action: stop 이면 중단 기준)."""
+    ret, spy_ret = equity / start["equity"] - 1, spy_now / start["spy"] - 1
     if days >= lc.get("review_days", 20) and ret < spy_ret - lc.get("max_lag_vs_spy", 0.10):
         return f"SPY 대비 부진: 실전 {ret:+.1%}, 같은 기간 SPY {spy_ret:+.1%} (기준 -{lc.get('max_lag_vs_spy', 0.10):.0%}p)"
     return None
@@ -96,6 +103,11 @@ def run(cfg: dict, send: bool = False, log=print) -> list[dict]:
         st["days"] = st.get("days", 0) + 1
         START.write_text(json.dumps(st))
         why = breach(st, equity, spy[0], st["days"], lc)
+        warn = lag_warning(st, equity, spy[0], st["days"], lc)
+        st["warning"] = warn
+        START.write_text(json.dumps(st))
+        if warn and not why:
+            log(f"경고 (매도 안 함): {warn}")
         log(f"실전 {st['days']}일째: 평가 ${equity:,.0f} (시작 ${st['equity']:,.0f}), SPY {spy[0] / st['spy'] - 1:+.1%}")
         if why and not liquidate:
             log(f"중단 기준 도달 -> 전량 매도 후 중지: {why}")

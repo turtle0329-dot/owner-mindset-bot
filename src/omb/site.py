@@ -155,6 +155,11 @@ def build(out: Path | None = None, log=print) -> Path:
     vj = {"rows": rows, "past_from": verify.PAST_FROM, "report": tag,
           "live": {"enabled": bool(cfg.get("live", {}).get("enabled")),
                    "picks": verify.live_picks(rows, cfg.get("live", {}).get("max_strategies", 2))}}
+    ls, stop = DATA / "live_start.json", DATA / "LIVE_STOP"
+    if ls.exists():
+        vj["live"]["status"] = json.loads(ls.read_text())
+    if stop.exists():
+        vj["live"]["stopped"] = stop.read_text().strip()
     (tmp / "verify.json").write_text(json.dumps(vj, ensure_ascii=False))
     VERIFY.write_text(json.dumps(vj, ensure_ascii=False))
     if out.exists():

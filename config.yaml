@@ -85,8 +85,10 @@ live:                  # 실전 (한투 실계좌). 기본 꺼짐: 켜려면 ena
   min_paper_days: 60     # 가상 운용 최소 거래일
   max_order_share: 0.4   # 주문 1건이 운용 금액의 40% 넘으면 중단
   # 실전 중단 기준 (court 재판 판결 조건 1). 하나라도 닿으면 전량 매도 후 LIVE_STOP 생성, 이후 주문 안 함
-  stop_loss_pct: 0.15    # 실전 시작 평가금액 대비 -15% (300만 원이면 45만 원 손실)
-  max_lag_vs_spy: 0.10   # 같은 기간 SPY 수익률보다 10%p 넘게 뒤지면
+  # 2005~2024 매달 시작 2년 시험: -15%/SPY-10%p 는 48% 중단(수익 -8.6%p), -20% 만은 3% 중단(-0.6%p)
+  stop_loss_pct: 0.20    # 실전 시작 평가금액 대비 -20% (300만 원이면 60만 원 손실) -> 전량 매도 후 멈춤
+  lag_action: warn       # SPY 대비 부진: warn = 로그/사이트 경고만, stop = 전량 매도 후 멈춤
+  max_lag_vs_spy: 0.10   # 같은 기간 SPY 수익률보다 10%p 넘게 뒤지면 경고
   review_days: 20        # 실전 시작 후 이 거래일 수가 지나야 SPY 비교 시작 (초반 잡음 무시)
 
 sec_user_agent: "OwnerMindsetBot/0.1 (personal research)"
