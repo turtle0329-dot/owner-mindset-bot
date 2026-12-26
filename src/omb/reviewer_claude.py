@@ -65,7 +65,11 @@ def _sections(text: str) -> str:
         hits = [m.start() for m in re.finditer(start, text, re.I)]
         if not hits:
             continue
-        s = max(hits) if len(hits) > 1 else hits[0]
+
+        def run_len(h):   # 그 제목부터 다음 'Item n' 제목까지 길이: 본문은 길고 목차/상호 참조는 짧음
+            nxt = re.search(r"item\s*\d{1,2}[a-c]?\.?\s", text[h + 50:], re.I)
+            return nxt.start() if nxt else len(text) - h
+        s = max(hits, key=run_len)
         e = re.search(end, text[s + 200:], re.I)
         body = text[s: s + 200 + e.start()] if e else text[s: s + SECTION_CHARS]
         out.append(f"## {name}\n{body[:SECTION_CHARS]}")

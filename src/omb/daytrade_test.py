@@ -47,6 +47,9 @@ def run(mkt: Market, pick: str, tp: float = 0.03, sl: float = 0.015, n: int = 5,
             sel = cand[keep][np.argsort(-r1[keep])][:n]
         else:
             sel = rng.choice(cand, n, replace=False)
+        if len(sel) == 0:
+            eq.append(val)
+            continue
         rets = []
         for k in sel:
             op, hi, lo, cl = o[i][k], h[i][k], l[i][k], c[i][k]

@@ -99,19 +99,21 @@ def run(cfg: dict, send: bool = False, log=print) -> list[dict]:
             prices[t], excg[t] = p
     cash = k.cash()
     equity = cash + sum(q * prices.get(t, 0) for t, q in hold.items())
+    st0 = json.loads(START.read_text()) if START.exists() else {}
+    bot_equity = equity - st0.get("offset", 0.0)   # 계좌에 운용 상한보다 많이 있던 현금은 빼고 봇 몫만
     spy = k.price("SPY")
     # 중단 기준: 실전 시작 뒤 매일 확인
     if START.exists() and spy:
         st = json.loads(START.read_text())
         st["days"] = st.get("days", 0) + 1
         START.write_text(json.dumps(st))
-        why = breach(st, equity, spy[0], st["days"], lc)
-        warn = lag_warning(st, equity, spy[0], st["days"], lc)
+        why = breach(st, bot_equity, spy[0], st["days"], lc)
+        warn = lag_warning(st, bot_equity, spy[0], st["days"], lc)
         st["warning"] = warn
         START.write_text(json.dumps(st))
         if warn and not why:
             log(f"경고 (매도 안 함): {warn}")
-        log(f"실전 {st['days']}일째: 평가 ${equity:,.0f} (시작 ${st['equity']:,.0f}), SPY {spy[0] / st['spy'] - 1:+.1%}")
+        log(f"실전 {st['days']}일째: 봇 몫 평가 ${bot_equity:,.0f} (시작 ${st['equity']:,.0f}), SPY {spy[0] / st['spy'] - 1:+.1%}")
         if why and not liquidate:
             log(f"중단 기준 도달 -> 전량 매도 후 중지: {why}")
             liquidate = True
@@ -120,7 +122,7 @@ def run(cfg: dict, send: bool = False, log=print) -> list[dict]:
     if liquidate:
         w = {}   # 목표 비중 없음 = 전량 매도 (매수 주문은 생기지 않음)
     orders = plan_orders(w, hold, prices, cash, budget=budget)
-    biggest = max((o["qty"] * o["price"] for o in orders), default=0)
+    biggest = max((o["qty"] * o["price"] for o in orders if o["side"] == "BUY"), default=0)   # 매도(청산)는 막지 않음
     if biggest > budget * lc.get("max_order_share", 0.4):
         log(f"주문 1건 ${biggest:,.0f} 가 운용 금액 ${budget:,.0f} 의 {lc.get('max_order_share', 0.4):.0%} 초과: 전체 중단")
         send = False
@@ -128,8 +130,9 @@ def run(cfg: dict, send: bool = False, log=print) -> list[dict]:
     if send:   # 주문 전에 기록 (주문 후 오류가 나도 다음 실행에서 내 종목으로 인식)
         BOT_TICKERS.write_text(json.dumps(sorted(known | {o["ticker"] for o in orders})))
         if not START.exists() and spy and orders:   # 첫 실전 주문 날 = 실전 시작
-            START.write_text(json.dumps({"date": datetime.now().date().isoformat(), "equity": equity,
-                                         "spy": spy[0], "days": 0}))
+            start_eq = min(equity, budget)
+            START.write_text(json.dumps({"date": datetime.now().date().isoformat(), "equity": start_eq,
+                                         "offset": equity - start_eq, "spy": spy[0], "days": 0}))
     orders = send_orders(k, orders, excg, send, log)
     new = not LOG.exists()
     with LOG.open("a", newline="") as f:

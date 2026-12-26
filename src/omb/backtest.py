@@ -80,7 +80,7 @@ def run(cfg: dict, keys: list[str] | None = None, start=None, end=None, log=prin
     end = end or cfg["backtest"]["end"]
     capital = cfg["capital_krw"] / cfg["usd_krw"]
     keys = keys or list(ALL)
-    need_fund = any(k in ("s4", "s5a") for k in keys)
+    need_fund = any(k in ("s2", "s4", "s5a", "s5b", "s7") for k in keys)   # 업종(회사 정보)도 여기서 불러옴
     mkt = Market(cfg, start, end, log=log, with_fundamentals=need_fund)
     out_dir = REPORTS / (tag or datetime.now().strftime("backtest_%Y%m%d_%H%M"))
     out_dir.mkdir(parents=True, exist_ok=True)

@@ -31,7 +31,7 @@ NAMES = {
 def combo_series(equity: pd.DataFrame, weights: dict[str, float]) -> pd.Series:
     """전략 평가금액들을 비중대로 섞은 계좌 (매년 첫 거래일에 비중 다시 맞춤)."""
     keys = [k for k in weights if k in equity.columns]
-    if not keys:
+    if not keys or len(keys) < len(weights):   # 하나라도 빠지면 판정하지 않음 (다른 조합으로 판정되는 것 방지)
         return pd.Series(dtype=float)
     tot = sum(weights[k] for k in keys)
     w = {k: weights[k] / tot for k in keys}

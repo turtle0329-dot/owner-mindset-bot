@@ -23,7 +23,7 @@ SNAP = DATA / "kis_snapshot.json"
 
 def target_weights(cfg: dict, key: str = "s5a", log=print) -> tuple[dict[str, float], str, list[str]]:
     capital = cfg["capital_krw"] / cfg["usd_krw"]
-    mkt = Market(cfg, cfg["backtest"]["start"], None, log=log, with_fundamentals=key in ("s4", "s5a"))
+    mkt = Market(cfg, cfg["backtest"]["start"], None, log=log, with_fundamentals=key in ("s2", "s4", "s5a", "s5b", "s7"))
     strat = ALL[key](cfg)
     eq, trades, acct = run_strategy(strat, mkt, capital, cfg, log=lambda *a: None)
     i = len(mkt.idx) - 1

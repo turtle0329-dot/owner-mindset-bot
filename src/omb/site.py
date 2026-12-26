@@ -155,8 +155,9 @@ def build(out: Path | None = None, log=print) -> Path:
         eqdf = pd.read_csv(ROOT / "reports" / tag / "equity.csv", index_col=0, parse_dates=True)
     lw = cfg.get("live", {}).get("weights") or {}
     if tag:
-        if lw:
-            eqdf["LIVE"] = verify.combo_series(eqdf, lw)
+        cs0 = verify.combo_series(eqdf, lw) if lw else pd.Series(dtype=float)
+        if len(cs0):
+            eqdf["LIVE"] = cs0
         past = verify.past_metrics(eqdf)
     if lw and pj.get("all") and pj.get("dates"):
         pe = pd.DataFrame({k: v["equity"] for k, v in pj["all"].items() if k in lw}, index=pd.to_datetime(pj["dates"]))

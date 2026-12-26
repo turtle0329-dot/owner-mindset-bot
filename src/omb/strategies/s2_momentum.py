@@ -35,6 +35,8 @@ class MomentumLeaders(Strategy):
             r1 = mkt.closef.iloc[i][ranked.index] / mkt.closef.iloc[max(0, i - 21)][ranked.index] - 1
             ranked = ranked[r1.reindex(ranked.index).fillna(0) >= c["min_ret_1m"]]
         cap = c.get("sector_cap")
+        if cap and "sector" in ranked and ranked["sector"].nunique() <= 1 and len(ranked) > c["picks"]:
+            cap = None   # 업종 정보가 없으면(전부 같은 값) 제한하지 않음: 1종목만 남는 사고 방지
         if cap:  # 같은 업종 최대 cap 개 (반도체 5종목 몰림 같은 위험 줄이기)
             keep_i, cnt = [], {}
             for t in ranked.index:
