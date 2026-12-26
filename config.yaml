@@ -73,6 +73,11 @@ s7_aggressive:           # 공격형: 집중 모멘텀 (대형 200 중 3개: 201
   lookback: 252
   skip: 21
 
+s8_trend:                # 추세 자산배분: 매달 200일선 위 ETF만 같은 비중, 아래면 단기채
+  assets: [SPY, QQQ, TLT, IEF, GLD, DBC]
+  safe: SHY
+  sma_days: 200
+
 live:                  # 실전 (한투 실계좌). 기본 꺼짐: 켜려면 enabled: true + 서버 .env 에 KIS_ALLOW_REAL=1
   enabled: false
   max_strategies: 2      # 실전 후보 중 가상 수익 상위 몇 개

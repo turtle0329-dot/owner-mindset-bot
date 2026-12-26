@@ -4,6 +4,7 @@ from .s3_technical import TechnicalTrader
 from .s4_buffett import BuffettQuality
 from .s5_combined import OwnerCombined
 from .s6_grid import GridTrader
+from .s8_trend import TrendAllocation
 
 ALL = {
     "s1": FrontierAllocation,
@@ -13,4 +14,5 @@ ALL = {
     "s5a": OwnerCombined,
     "s6": GridTrader,
     "s7": AggressiveMomentum,
+    "s8": TrendAllocation,
 }
