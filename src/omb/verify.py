@@ -22,6 +22,7 @@ NAMES = {
     "s5a": ("우량+모멘텀", "버핏 방식으로 고른 우량주 50개 중 최근 많이 오른 8개. 시장 나쁘면 주식 비중 축소, -10% 손절, +20% 익절"),
     "s6": ("그리드", "SPY, QQQ를 3% 간격 10칸으로 나눠 한 칸 내려가면 사고, 산 가격보다 한 칸 오르면 팜"),
     "s7": ("공격형", "대형주 200개 중 최근 1년 가장 많이 오른 3개 (같은 업종 1개), 매달 교체. 고위험"),
+    "s8": ("추세 자산배분", "ETF 6개(주식, 채권, 금, 원자재)를 같은 비중으로, 매달 200일 평균선 아래인 것은 단기채로 옮김. 방어형"),
     "SPY": ("SPY", "S&P500 지수 단순 보유 (기준)"),
 }
 
@@ -49,7 +50,7 @@ def judge(past: dict, paper: dict | None, min_days: int = 60) -> list[dict]:
     days = len((paper or {}).get("dates") or [])
     spy_p, spy_b = allp.get("SPY"), past.get("SPY")
     rows = []
-    for k in ["s1", "s2", "s3", "s4", "s5a", "s6", "s7", "SPY"]:
+    for k in ["s1", "s2", "s3", "s4", "s5a", "s6", "s7", "s8", "SPY"]:
         b, p = past.get(k), allp.get(k)
         if b is None and p is None and k != "SPY":
             continue
