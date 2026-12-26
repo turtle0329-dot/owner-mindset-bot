@@ -27,6 +27,13 @@ class MomentumLeaders(Strategy):
         tb = mkt.month_table(i)
         big = tb.nlargest(c["top_by_size"], "size")
         ranked = big[big["mom"] > 0].sort_values("mom", ascending=False)
+        # 리스크 거르기 (설정 있을 때만): 변동성 너무 큰 종목, 최근 한 달 급락한 종목 제외
+        if c.get("max_vol_pct") and "vol" in ranked:
+            lim = big["vol"].quantile(c["max_vol_pct"])
+            ranked = ranked[ranked["vol"].fillna(0) <= lim]
+        if c.get("min_ret_1m") is not None:
+            r1 = mkt.closef.iloc[i][ranked.index] / mkt.closef.iloc[max(0, i - 21)][ranked.index] - 1
+            ranked = ranked[r1.reindex(ranked.index).fillna(0) >= c["min_ret_1m"]]
         cap = c.get("sector_cap")
         if cap:  # 같은 업종 최대 cap 개 (반도체 5종목 몰림 같은 위험 줄이기)
             keep_i, cnt = [], {}
