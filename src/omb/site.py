@@ -150,11 +150,25 @@ def build(out: Path | None = None, log=print) -> Path:
     past = {}
     if tag:
         eqdf = pd.read_csv(ROOT / "reports" / tag / "equity.csv", index_col=0, parse_dates=True)
+    lw = cfg.get("live", {}).get("weights") or {}
+    if tag:
+        if lw:
+            eqdf["LIVE"] = verify.combo_series(eqdf, lw)
         past = verify.past_metrics(eqdf)
+    if lw and pj.get("all") and pj.get("dates"):
+        pe = pd.DataFrame({k: v["equity"] for k, v in pj["all"].items() if k in lw}, index=pd.to_datetime(pj["dates"]))
+        if len(pe.columns) == len(lw) and len(pe.dropna()) > 1:
+            cs = verify.combo_series(pe, lw)
+            dd = (cs / cs.cummax() - 1).min()
+            pj["all"]["LIVE"] = {"equity": [round(float(x), 2) for x in cs.reindex(pe.index)], "final": float(cs.iloc[-1]),
+                                 "ret": float(cs.iloc[-1] / cs.iloc[0] - 1), "mdd": float(dd), "names": verify.live_name(lw)}
+    if lw and "LIVE" in past:
+        past["LIVE"]["names"] = verify.live_name(lw)
     rows = verify.judge(past, pj, cfg.get("live", {}).get("min_paper_days", 60))
     vj = {"rows": rows, "past_from": verify.PAST_FROM, "report": tag,
           "live": {"enabled": bool(cfg.get("live", {}).get("enabled")),
-                   "picks": verify.live_picks(rows, cfg.get("live", {}).get("max_strategies", 2))}}
+                   "weights": lw,
+                   "picks": verify.live_picks(rows, cfg.get("live", {}).get("max_strategies", 2), lw)}}
     ls, stop = DATA / "live_start.json", DATA / "LIVE_STOP"
     if ls.exists():
         vj["live"]["status"] = json.loads(ls.read_text())

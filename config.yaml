@@ -80,7 +80,10 @@ s8_trend:                # 추세 자산배분: 매달 200일선 위 ETF만 같�
 
 live:                  # 실전 (한투 실계좌). 기본 꺼짐: 켜려면 enabled: true + 서버 .env 에 KIS_ALLOW_REAL=1
   enabled: false
-  max_strategies: 2      # 실전 후보 중 가상 수익 상위 몇 개
+  max_strategies: 2      # weights 가 없을 때만: 실전 후보 중 가상 수익 상위 몇 개를 같은 비중으로
+  weights:               # 실전 조합 비중 (court 재판 2, 백테스트 2005~ 연 12.7%, 낙폭 -28%). 조합 전체가 판정 통과해야 실전
+    s2: 0.6              # 모멘텀 60%
+    s8: 0.4              # 추세 자산배분 40%
   capital_krw: 3000000   # 실전에 쓸 최대 금액 (계좌에 돈이 더 있어도 이 금액만 운용)
   min_paper_days: 60     # 가상 운용 최소 거래일
   max_order_share: 0.4   # 주문 1건이 운용 금액의 40% 넘으면 중단

@@ -27,6 +27,32 @@ NAMES = {
 }
 
 
+def combo_series(equity: pd.DataFrame, weights: dict[str, float]) -> pd.Series:
+    """전략 평가금액들을 비중대로 섞은 계좌 (매년 첫 거래일에 비중 다시 맞춤)."""
+    keys = [k for k in weights if k in equity.columns]
+    if not keys:
+        return pd.Series(dtype=float)
+    tot = sum(weights[k] for k in keys)
+    w = {k: weights[k] / tot for k in keys}
+    e = equity[keys].dropna()
+    r = e.pct_change().fillna(0)
+    start = float(e.iloc[0].mean())
+    hold, out, prev = {k: start * x for k, x in w.items()}, [], None
+    for d, row in r.iterrows():
+        if prev is not None and d.year != prev.year:
+            t = sum(hold.values())
+            hold = {k: t * x for k, x in w.items()}
+        hold = {k: v * (1 + row[k]) for k, v in hold.items()}
+        out.append(sum(hold.values()))
+        prev = d
+    return pd.Series(out, index=e.index)
+
+
+def live_name(weights: dict[str, float]) -> tuple[str, str]:
+    parts = [f"{NAMES.get(k, (k,))[0]} {round(x * 100)}" for k, x in weights.items()]
+    return "실전 조합", " + ".join(parts) + " (%), 매년 1월 비중 다시 맞춤. 실전은 이 조합으로 판정"
+
+
 def past_metrics(equity: pd.DataFrame) -> dict:
     out = {}
     e = equity.loc[PAST_FROM:]
@@ -50,11 +76,13 @@ def judge(past: dict, paper: dict | None, min_days: int = 60) -> list[dict]:
     days = len((paper or {}).get("dates") or [])
     spy_p, spy_b = allp.get("SPY"), past.get("SPY")
     rows = []
-    for k in ["s1", "s2", "s3", "s4", "s5a", "s6", "s7", "s8", "SPY"]:
+    keys = ["s1", "s2", "s3", "s4", "s5a", "s6", "s7", "s8"] + [k for k in ("LIVE",) if k in past or k in allp] + ["SPY"]
+    for k in keys:
         b, p = past.get(k), allp.get(k)
         if b is None and p is None and k != "SPY":
             continue
-        r = {"k": k, "name": NAMES[k][0], "desc": NAMES[k][1],
+        nm = NAMES.get(k) or (p or {}).get("names") or (b or {}).get("names") or ("실전 조합", "")
+        r = {"k": k, "name": nm[0], "desc": nm[1],
              "pret": p.get("ret") if p else None, "pmdd": p.get("mdd") if p else None,
              "cagr": b["cagr"] if b else None, "mdd": b["mdd"] if b else None, "sharpe": b["sharpe"] if b else None,
              "beat": b.get("beat") if b else None, "years": b.get("years") if b else None, "days": days}
@@ -86,8 +114,11 @@ def judge(past: dict, paper: dict | None, min_days: int = 60) -> list[dict]:
     return rows
 
 
-def live_picks(rows: list[dict], n: int) -> list[str]:
-    """실전 후보 중 가상 수익 높은 순으로 n 개."""
+def live_picks(rows: list[dict], n: int, weights: dict | None = None) -> list[str]:
+    """weights 가 있으면 실전 조합(LIVE) 이 실전 후보일 때만 그 전략들. 없으면 실전 후보 중 가상 수익 높은 순으로 n 개."""
+    if weights:
+        ok = any(r["k"] == "LIVE" and r["verdict"] == "실전 후보" for r in rows)
+        return list(weights) if ok else []
     c = [r for r in rows if r["verdict"] == "실전 후보"]
     c.sort(key=lambda r: (r["pret"] if r["pret"] is not None else -9), reverse=True)
     return [r["k"] for r in c[:n]]

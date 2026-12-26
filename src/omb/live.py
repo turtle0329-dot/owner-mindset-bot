@@ -52,12 +52,15 @@ def picks(cfg: dict) -> list[str]:
 
 
 def combined_weights(cfg: dict, keys: list[str], log=print) -> dict[str, float]:
+    """전략별 목표 비중을 합침. config live.weights 가 있으면 그 비중(예: 모멘텀 0.6, 추세 0.4), 없으면 같은 비중."""
+    lw = cfg.get("live", {}).get("weights") or {}
+    share = {k: (lw[k] / sum(lw[x] for x in keys if x in lw)) if k in lw else 1 / len(keys) for k in keys}
     w: dict[str, float] = {}
     for k in keys:
         wk, asof, _ = target_weights(cfg, k, log=lambda *a: None)
         log(f"  {k} ({asof}): " + ", ".join(f"{t} {x:.0%}" for t, x in sorted(wk.items(), key=lambda kv: -kv[1])[:6]))
         for t, x in wk.items():
-            w[t] = w.get(t, 0) + x / len(keys)
+            w[t] = w.get(t, 0) + x * share[k]
     return w
 
 
