@@ -8,9 +8,10 @@ from .base import Strategy, rebalance_to, trend_exit
 class MomentumLeaders(Strategy):
     key = "s2"
     label = "모멘텀"
+    section = "s2_momentum"
 
     def on_day(self, i, mkt, acct, prices):
-        c = self.cfg["s2_momentum"]
+        c = self.cfg[self.section]
         if c.get("stop_loss") and i not in mkt.month_start:   # 종목별 손절 (매일 확인)
             out = []
             for t in list(acct.shares):
@@ -54,3 +55,10 @@ class MomentumLeaders(Strategy):
             if o.ticker in why and o.kind != "sell_all":
                 o.reason = why[o.ticker]
         return orders
+
+
+class AggressiveMomentum(MomentumLeaders):
+    """전략 7: 공격형. 대형주 100개 중 최근 1년 가장 많이 오른 3개 (같은 업종 1개), 매달 교체."""
+    key = "s7"
+    label = "공격형"
+    section = "s7_aggressive"

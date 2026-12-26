@@ -1,8 +1,9 @@
 from .s1_frontier import FrontierAllocation
-from .s2_momentum import MomentumLeaders
+from .s2_momentum import AggressiveMomentum, MomentumLeaders
 from .s3_technical import TechnicalTrader
 from .s4_buffett import BuffettQuality
 from .s5_combined import OwnerCombined
+from .s6_grid import GridTrader
 
 ALL = {
     "s1": FrontierAllocation,
@@ -10,4 +11,6 @@ ALL = {
     "s3": TechnicalTrader,
     "s4": BuffettQuality,
     "s5a": OwnerCombined,
+    "s6": GridTrader,
+    "s7": AggressiveMomentum,
 }

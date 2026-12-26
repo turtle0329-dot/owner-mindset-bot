@@ -60,6 +60,19 @@ s5_combined:
   weight_min_mult: 0.5  # 효율적 투자선 비중 범위 0.5/N ~ 2/N
   weight_max_mult: 2.0
 
+s6_grid:                 # 그리드: 한 칸 내려가면 사고, 산 가격보다 한 칸 오르면 팜
+  assets: [SPY, QQQ]
+  step: 0.03             # 한 칸 3%
+  levels: 10             # 자산마다 10칸
+  compound: true         # 칸 크기를 계좌 평가금액에 맞춰 키움
+
+s7_aggressive:           # 공격형: 집중 모멘텀 (대형 200 중 3개: 2010~ 18.8%, 낙폭 -46%)
+  top_by_size: 200
+  picks: 3
+  sector_cap: 1
+  lookback: 252
+  skip: 21
+
 live:                  # 실전 (한투 실계좌). 기본 꺼짐: 켜려면 enabled: true + 서버 .env 에 KIS_ALLOW_REAL=1
   enabled: false
   max_strategies: 2      # 실전 후보 중 가상 수익 상위 몇 개

@@ -20,6 +20,8 @@ NAMES = {
     "s3": ("기술적", "대형주 50개를 차트 신호 점수로 최대 10개 매매"),
     "s4": ("버핏", "꾸준히 돈 잘 벌고 싼 우량주 20개 (같은 업종 4개까지), 순위가 크게 밀릴 때만 교체"),
     "s5a": ("우량+모멘텀", "버핏 방식으로 고른 우량주 50개 중 최근 많이 오른 8개. 시장 나쁘면 주식 비중 축소, -10% 손절, +20% 익절"),
+    "s6": ("그리드", "SPY, QQQ를 3% 간격 10칸으로 나눠 한 칸 내려가면 사고, 산 가격보다 한 칸 오르면 팜"),
+    "s7": ("공격형", "대형주 200개 중 최근 1년 가장 많이 오른 3개 (같은 업종 1개), 매달 교체. 고위험"),
     "SPY": ("SPY", "S&P500 지수 단순 보유 (기준)"),
 }
 
@@ -47,8 +49,10 @@ def judge(past: dict, paper: dict | None, min_days: int = 60) -> list[dict]:
     days = len((paper or {}).get("dates") or [])
     spy_p, spy_b = allp.get("SPY"), past.get("SPY")
     rows = []
-    for k in ["s1", "s2", "s3", "s4", "s5a", "SPY"]:
+    for k in ["s1", "s2", "s3", "s4", "s5a", "s6", "s7", "SPY"]:
         b, p = past.get(k), allp.get(k)
+        if b is None and p is None and k != "SPY":
+            continue
         r = {"k": k, "name": NAMES[k][0], "desc": NAMES[k][1],
              "pret": p.get("ret") if p else None, "pmdd": p.get("mdd") if p else None,
              "cagr": b["cagr"] if b else None, "mdd": b["mdd"] if b else None, "sharpe": b["sharpe"] if b else None,

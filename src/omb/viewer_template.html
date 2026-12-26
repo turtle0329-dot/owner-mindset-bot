@@ -107,10 +107,10 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const pct = (x, d=1) => x == null || isNaN(x) ? '-' : (x*100).toFixed(d) + '%';
 const sg = (x, d=1) => x == null || isNaN(x) ? '-' : (x >= 0 ? '+' : '') + pct(x, d);
 const usd = x => '$' + Math.round(x).toLocaleString('en-US');
-const ORDER = ['s5a','s4','s1','s2','s3','SPY'];
-const NAME = {s1:'자산배분', s2:'모멘텀', s3:'기술적', s4:'버핏', s5a:'우량+모멘텀', SPY:'SPY'};
-const COL = {s5a:'#ffffff', s4:'#c4c4c4', s1:'#9c9c9c', s2:'#7a7a7a', s3:'#5e5e5e', SPY:'#8a8a8a'};
-const LS = {s5a:0, s4:0, s1:0, s2:0, s3:0, SPY:2};
+const ORDER = ['s5a','s4','s1','s2','s3','s6','s7','SPY'];
+const NAME = {s1:'자산배분', s2:'모멘텀', s3:'기술적', s4:'버핏', s5a:'우량+모멘텀', s6:'그리드', s7:'공격형', SPY:'SPY'};
+const COL = {s5a:'#ffffff', s4:'#c4c4c4', s1:'#9c9c9c', s2:'#7a7a7a', s3:'#5e5e5e', s6:'#6a6a6a', s7:'#505050', SPY:'#8a8a8a'};
+const LS = {s5a:0, s4:0, s1:0, s2:0, s3:0, s6:0, s7:0, SPY:2};
 const NEED = 60;
 let D = null, SG = null, PA = null, V = null, sortBy = 'ret', chartMode = 'past', chart = null, sel = null;
 const ACC = '#ff7a1a';
