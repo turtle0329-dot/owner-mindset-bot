@@ -22,7 +22,7 @@ from . import metrics, verify, viewer
 from .backtest import run_strategy
 from .config import DATA, load_config
 from .market import Market
-from .strategies import ALL
+from .strategies import ALL, PAPER_ONLY
 
 ROOT = Path(__file__).resolve().parents[2]
 PAPER_START = DATA / "paper_start.txt"
@@ -101,13 +101,16 @@ def paper(cfg: dict, base: Market | None = None) -> dict:
                           "px": _f(r["price"]), "pnl": _f(r["pnl"]), "reason": r["reason"]} for r in acct.trades][::-1][:200]
         # 5개 전략 모두 같은 날 같은 금액으로 가상 운용 (순위 탭)
         out["all"] = {"SPY": {"label": "SPY 단순 보유", "equity": out["spy"]}}
-        for k in ALL:
+        strats = dict(ALL)
+        if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
+            strats.update(PAPER_ONLY)   # 5-B: Claude 키가 있을 때만 (가상 운용 전용)
+        for k, S in strats.items():
             if k == KEY:
                 e2, t2 = eq, trades
             else:
-                e2, t2, _ = run_strategy(ALL[k](cfg), mkt, capital, cfg, log=lambda *a: None)
+                e2, t2, _ = run_strategy(S(cfg), mkt, capital, cfg, log=lambda *a: None)
             sm = metrics.summary(e2, t2) if len(e2) > 1 else {}
-            out["all"][k] = {"label": ALL[k].label, "equity": [_f(x) for x in e2.reindex(eq.index)],
+            out["all"][k] = {"label": S.label, "equity": [_f(x) for x in e2.reindex(eq.index)],
                              "mdd": _f(sm.get("mdd"), 4), "trades": int(len(t2)),
                              "win_rate": _f(sm.get("win_rate"), 3)}
         for k, v in out["all"].items():

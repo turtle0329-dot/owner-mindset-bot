@@ -32,6 +32,17 @@ class OwnerCombined(Strategy):
         self.cooldown: dict[str, int] = {}
         self.picks: list[str] = []
 
+    def _apply_review(self, r: pd.DataFrame, c: dict, mkt, i) -> pd.DataFrame:
+        """5-B: 최종 순위 상위 2배수에 Claude 점수(0~1)를 40% 반영. 점수 없으면(예산 초과 등) 숫자 순위 그대로."""
+        if self.reviewer is None:
+            return r
+        r = r.copy()
+        for t in r.nlargest(c["picks"] * 2, "total").index:
+            sc = self.reviewer(t, mkt.idx[i])
+            if sc is not None:
+                r.loc[t, "total"] = 0.6 * r.loc[t, "total"] + 0.4 * sc
+        return r
+
     # ----- 월초: 종목 선정과 목표 비중 -----
     def _select(self, i, mkt, acct, prices) -> list[Order]:
         c, c4 = self.c, self.cfg["s4_buffett"]
@@ -60,20 +71,15 @@ class OwnerCombined(Strategy):
         value = (pct_rank(r["ey"]) + pct_rank(r["fcf_yield"].fillna(r["ey"]))) / 2
         r["total"] = (0.35 * moat + 0.25 * value + 0.25 * pct_rank(r["mom"]) + 0.10 * r["sector_rank"]
                       + 0.05 * r["berkshire"].astype(float))
-        if self.reviewer is not None:
-            for t in r.nlargest(c["picks"] * 2, "total").index:
-                sc = self.reviewer(t, mkt.idx[i])
-                if sc is not None:
-                    r.loc[t, "total"] = 0.6 * r.loc[t, "total"] + 0.4 * sc
         if c.get("selection", "blend") == "buffett_momentum":
             # 버핏 점수 상위 pool 개(이미 score 순 정렬) 중 12-1개월 모멘텀 순. 후보 안에 있으면 보유 유지.
             pool = r.iloc[: c.get("pool", 30)].copy()
             pool["total"] = pct_rank(pool["mom"])
-            r = pool.sort_values("total", ascending=False)
+            r = self._apply_review(pool, c, mkt, i).sort_values("total", ascending=False)
             top = list(r.index[: c["picks"]])
             keep_zone = set(r.index)
         else:
-            r = r.sort_values("total", ascending=False)
+            r = self._apply_review(r, c, mkt, i).sort_values("total", ascending=False)
             top = list(r.index[: c["picks"]])
             keep_zone = set(r.index[: c["picks"] * 2])
         brk = broken(tb.reindex(list(acct.shares))) if len(acct.shares) else pd.Series(dtype=bool)
@@ -172,3 +178,15 @@ class OwnerCombined(Strategy):
             elif st["tranche"] >= c["tranches"] and s == s and s >= buy_s and i - st["last_sell"] >= c["sell_cooldown_days"] and cur < tgt * 0.8:
                 orders.append(Order("buy_value", t, gap, reason="분할매도 후 재매수: 기술 점수 회복"))
         return orders
+
+
+class OwnerCombinedClaude(OwnerCombined):
+    """5-B: 5-A 와 같은 규칙 + Claude 가 사업보고서(10-K)를 읽고 매긴 점수. 가상 운용 전용 (백테스트 안 함:
+    Claude 는 학습 시점까지의 일을 알고 있어 과거 시험이 공정하지 않음)."""
+    key = "s5b"
+    label = "우량+모멘텀+Claude"
+
+    def __init__(self, cfg):
+        from ..reviewer_claude import ClaudeReviewer
+        rv = ClaudeReviewer(cfg)
+        super().__init__(cfg, reviewer=rv.score if rv.ready else None)

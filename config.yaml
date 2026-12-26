@@ -78,6 +78,9 @@ s8_trend:                # 추세 자산배분: 매달 200일선 위 ETF만 같�
   safe: SHY
   sma_days: 200
 
+claude:                  # 5-B: Claude 사업보고서 평가 (가상 운용 전용). 서버 .env 에 ANTHROPIC_API_KEY 필요
+  monthly_usd: 20        # 월 예산. 넘으면 그 달은 숫자 규칙만으로 선정
+
 live:                  # 실전 (한투 실계좌). 기본 꺼짐: 켜려면 enabled: true + 서버 .env 에 KIS_ALLOW_REAL=1
   enabled: false
   max_strategies: 2      # weights 가 없을 때만: 실전 후보 중 가상 수익 상위 몇 개를 같은 비중으로

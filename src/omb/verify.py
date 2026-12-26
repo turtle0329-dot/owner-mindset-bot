@@ -23,6 +23,7 @@ NAMES = {
     "s6": ("그리드", "SPY, QQQ를 3% 간격 10칸으로 나눠 한 칸 내려가면 사고, 산 가격보다 한 칸 오르면 팜"),
     "s7": ("공격형", "대형주 200개 중 최근 1년 가장 많이 오른 3개 (같은 업종 1개), 매달 교체. 고위험"),
     "s8": ("추세 자산배분", "ETF 6개(주식, 채권, 금, 원자재)를 같은 비중으로, 매달 200일 평균선 아래인 것은 단기채로 옮김. 방어형"),
+    "s5b": ("우량+모멘텀+Claude", "우량+모멘텀과 같은 규칙에, Claude 가 사업보고서(10-K)를 읽고 매긴 점수를 40% 반영. 가상 운용 전용"),
     "SPY": ("SPY", "S&P500 지수 단순 보유 (기준)"),
 }
 
@@ -76,7 +77,7 @@ def judge(past: dict, paper: dict | None, min_days: int = 60) -> list[dict]:
     days = len((paper or {}).get("dates") or [])
     spy_p, spy_b = allp.get("SPY"), past.get("SPY")
     rows = []
-    keys = ["s1", "s2", "s3", "s4", "s5a", "s6", "s7", "s8"] + [k for k in ("LIVE",) if k in past or k in allp] + ["SPY"]
+    keys = ["s1", "s2", "s3", "s4", "s5a", "s6", "s7", "s8", "s5b"] + [k for k in ("LIVE",) if k in past or k in allp] + ["SPY"]
     for k in keys:
         b, p = past.get(k), allp.get(k)
         if b is None and p is None and k != "SPY":
@@ -88,6 +89,10 @@ def judge(past: dict, paper: dict | None, min_days: int = 60) -> list[dict]:
              "beat": b.get("beat") if b else None, "years": b.get("years") if b else None, "days": days}
         if k == "SPY":
             r["verdict"], r["why"] = "기준", ""
+            rows.append(r)
+            continue
+        if k == "s5b":   # 백테스트가 없어 실전 판정 대상 아님
+            r["verdict"], r["why"] = "가상 전용", f"가상 운용 {days}일째, 과거 시험 불가 (Claude 가 미래를 알고 있음)"
             rows.append(r)
             continue
         fail, notes = [], []
