@@ -75,3 +75,13 @@ def test_send_orders_scales_buys_to_cash():
     assert k.sent[0][1] == "SELL"                       # 매도 먼저
     assert k.sent[1] == ("A", "BUY", 9)                 # $1000 / $100.5 -> 9주로 축소
     assert out[1]["qty"] == 9
+
+
+def test_live_breach_rules():
+    from omb.live import breach
+    lc = {"stop_loss_pct": 0.15, "max_lag_vs_spy": 0.10, "review_days": 20}
+    st = {"equity": 2000.0, "spy": 600.0}
+    assert breach(st, 1690.0, 600.0, 5, lc).startswith("손실 한도")        # -15.5%
+    assert breach(st, 1900.0, 660.0, 5, lc) is None                         # SPY 비교는 20일 뒤부터
+    assert breach(st, 1900.0, 660.0, 25, lc).startswith("SPY 대비 부진")    # -5% vs +10%
+    assert breach(st, 2100.0, 660.0, 25, lc) is None                        # +5% vs +10%: 5%p 차이

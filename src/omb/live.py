@@ -21,9 +21,21 @@ from .config import DATA
 from .paper_kis import target_weights
 
 STOP = DATA / "LIVE_STOP"
+START = DATA / "live_start.json"   # 실전 시작 시점 기록 (평가금액, SPY 가격, 날짜)
 BOT_TICKERS = DATA / "live_tickers.json"   # 봇이 주문한 적 있는 종목
 LOG = DATA / "live_orders.csv"
 VERIFY = DATA / "verify.json"
+
+
+def breach(start: dict, equity: float, spy_now: float, days: int, lc: dict) -> str | None:
+    """실전 중단 기준 확인. 닿았으면 이유, 아니면 None."""
+    ret = equity / start["equity"] - 1
+    if ret <= -lc.get("stop_loss_pct", 0.15):
+        return f"손실 한도: 실전 시작 대비 {ret:.1%} (기준 -{lc.get('stop_loss_pct', 0.15):.0%})"
+    spy_ret = spy_now / start["spy"] - 1
+    if days >= lc.get("review_days", 20) and ret < spy_ret - lc.get("max_lag_vs_spy", 0.10):
+        return f"SPY 대비 부진: 실전 {ret:+.1%}, 같은 기간 SPY {spy_ret:+.1%} (기준 -{lc.get('max_lag_vs_spy', 0.10):.0%}p)"
+    return None
 
 
 def picks(cfg: dict) -> list[str]:
@@ -46,17 +58,23 @@ def run(cfg: dict, send: bool = False, log=print) -> list[dict]:
     lc = cfg.get("live", {})
     keys = picks(cfg)
     log(f"실전 후보 선정: {keys or '없음'} (설정 enabled={lc.get('enabled')}, 최대 {lc.get('max_strategies')}개)")
-    if not keys:
+    auto_stopped = STOP.exists() and STOP.read_text().startswith("AUTO")
+    if not keys and not auto_stopped:   # 자동 중단 뒤 남은 종목 정리는 후보가 없어도 계속
         log("실전 후보가 없어 주문하지 않음 (가상 운용 60거래일과 검증 조건을 통과해야 함)")
         return []
     if send and not lc.get("enabled"):
         log("config live.enabled 가 false: 계획만 출력")
         send = False
-    if send and STOP.exists():
-        log(f"{STOP} 있음: 실전 중지 상태, 계획만 출력")
-        send = False
+    liquidate = False
+    if STOP.exists():
+        if STOP.read_text().startswith("AUTO"):
+            liquidate = True   # 중단 기준으로 멈춘 상태: 남은 종목이 다 팔릴 때까지 매도만
+            log(f"자동 중단 상태 ({STOP.read_text().strip()}): 남은 종목 매도만")
+        elif send:
+            log(f"{STOP} 있음: 실전 중지 상태 (직접 멈춤), 계획만 출력")
+            send = False
     budget = lc.get("capital_krw", 3000000) / cfg["usd_krw"]
-    w = combined_weights(cfg, keys, log)
+    w = combined_weights(cfg, keys, log) if keys else {}
     k = KIS(mode="real")
     hold = {t: h["qty"] for t, h in k.holdings().items()}
     known = set(json.loads(BOT_TICKERS.read_text())) if BOT_TICKERS.exists() else set()
@@ -70,6 +88,22 @@ def run(cfg: dict, send: bool = False, log=print) -> list[dict]:
         if p:
             prices[t], excg[t] = p
     cash = k.cash()
+    equity = cash + sum(q * prices.get(t, 0) for t, q in hold.items())
+    spy = k.price("SPY")
+    # 중단 기준: 실전 시작 뒤 매일 확인
+    if START.exists() and spy:
+        st = json.loads(START.read_text())
+        st["days"] = st.get("days", 0) + 1
+        START.write_text(json.dumps(st))
+        why = breach(st, equity, spy[0], st["days"], lc)
+        log(f"실전 {st['days']}일째: 평가 ${equity:,.0f} (시작 ${st['equity']:,.0f}), SPY {spy[0] / st['spy'] - 1:+.1%}")
+        if why and not liquidate:
+            log(f"중단 기준 도달 -> 전량 매도 후 중지: {why}")
+            liquidate = True
+            if send:
+                STOP.write_text(f"AUTO {datetime.now().isoformat(timespec='minutes')} {why}\n")
+    if liquidate:
+        w = {}   # 목표 비중 없음 = 전량 매도 (매수 주문은 생기지 않음)
     orders = plan_orders(w, hold, prices, cash, budget=budget)
     biggest = max((o["qty"] * o["price"] for o in orders), default=0)
     if biggest > budget * lc.get("max_order_share", 0.4):
@@ -78,6 +112,9 @@ def run(cfg: dict, send: bool = False, log=print) -> list[dict]:
     log(f"운용 금액 상한 ${budget:,.0f}, 주문가능 ${cash:,.0f}, 보유 {len(hold)}종목, 주문 {len(orders)}건, 전송={send}")
     if send:   # 주문 전에 기록 (주문 후 오류가 나도 다음 실행에서 내 종목으로 인식)
         BOT_TICKERS.write_text(json.dumps(sorted(known | {o["ticker"] for o in orders})))
+        if not START.exists() and spy and orders:   # 첫 실전 주문 날 = 실전 시작
+            START.write_text(json.dumps({"date": datetime.now().date().isoformat(), "equity": equity,
+                                         "spy": spy[0], "days": 0}))
     orders = send_orders(k, orders, excg, send, log)
     new = not LOG.exists()
     with LOG.open("a", newline="") as f:
