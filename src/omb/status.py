@@ -83,6 +83,10 @@ def collect(site: Path) -> dict:
                       "strategies": sorted((sm.get("results") or {}).keys()),
                       "up_to_date": bool(code) and done == code,
                       "running": (rep / ".bt_running").exists()}
+    lc = _json(rep / "full_v2" / "live_check.json")
+    if lc:   # 재판 8 판결 조건: 실전 조합 vs SPY (최신 코드, -20% 규칙, 세금)
+        st["live_check"] = {k: lc.get(k) for k in ("verdict", "clearly_smaller_mdd", "after_tax_ok", "live", "spy")}
+        st["live_check"]["stop_rate"] = (lc.get("stop_test") or {}).get("stop_rate")
     miss = _json(DATA / "prices_missing.json") or {}
     st["tiingo_left"] = sum(v == "yahoo" for v in miss.values()) if isinstance(miss, dict) else None
     # 실전, 키 (있다/없다만)

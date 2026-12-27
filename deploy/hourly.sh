@@ -18,12 +18,14 @@ if [ "$LEFT" = "0" ] && [ ! -f reports/full_v2/summary.md ]; then
   $PY -u -m omb.cli fetch --no-tiingo        # 새로 받은 상장폐지 종목의 재무제표
   touch reports/.bt_running; [ -d /var/www/omb/site ] && $PY -m omb.status /var/www/omb/site >/dev/null
   $PY -u -m omb.cli backtest --tag full_v2 && $PY -m omb.viewer full_v2 && echo "$CODE" > reports/full_v2/code.txt
+  $PY -m omb.live_check full_v2 >/dev/null || true   # 재판 8: 실전 조합 vs SPY (손절 규칙, 세금)
   rm -f reports/.bt_running
 elif [ "$LEFT" = "0" ] && [ "$(cat reports/full_v2/code.txt 2>/dev/null)" != "$CODE" ]; then
   echo "코드 바뀜: 백테스트 다시"
   touch reports/.bt_running; [ -d /var/www/omb/site ] && $PY -m omb.status /var/www/omb/site >/dev/null
   $PY -u -m omb.cli backtest --tag full_new && $PY -m omb.viewer full_new && echo "$CODE" > reports/full_new/code.txt \
-    && rm -rf reports/full_v2.old && mv reports/full_v2 reports/full_v2.old && mv reports/full_new reports/full_v2
+    && rm -rf reports/full_v2.old && mv reports/full_v2 reports/full_v2.old && mv reports/full_new reports/full_v2 \
+    && { $PY -m omb.live_check full_v2 >/dev/null || true; }
   rm -f reports/.bt_running
 fi
 [ -d /var/www/omb/site ] && $PY -m omb.status /var/www/omb/site >/dev/null || true

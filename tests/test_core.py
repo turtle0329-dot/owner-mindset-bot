@@ -62,3 +62,16 @@ def test_verify_low_rule():
     assert r["s2"]["verdict"] == "보류" and "하위 5%" in r["s2"]["why"]
     p0 = verify.past_metrics(eq, 10)
     assert "low" not in p0["s2"]
+
+
+def test_live_check_tax_and_stop():
+    import pandas as pd
+    from omb import live_check
+    idx = pd.bdate_range("2010-01-01", "2013-12-31")
+    s = pd.Series(range(len(idx)), index=idx, dtype=float) * 0.01 + 100
+    # 작은 금액은 연 250만 원 공제 안이라 세금 없음 -> 세후 = 세전
+    assert abs(live_check._after_tax(s, 3_000_000, True) - ((s.iloc[-1] / s.iloc[0]) ** (1 / ((idx[-1] - idx[0]).days / 365.25)) - 1)) < 1e-9
+    crash = s.copy()
+    crash.iloc[300:] = crash.iloc[300:] * 0.7
+    r = live_check._stop_windows(crash, s, 0.20)
+    assert r["stop_rate"] > 0 and r["worst"] >= -0.31
