@@ -190,6 +190,11 @@ def build(out: Path | None = None, log=print) -> Path:
     tmp.rename(out)          # 다 만든 뒤 한 번에 교체 (보는 중 깨지지 않게)
     for p in [out, *out.rglob("*")]:
         p.chmod(0o755 if p.is_dir() else 0o644)
+    try:
+        from . import status
+        status.write(out)
+    except Exception as e:
+        log(f"status.json 실패: {e}")
     log(f"사이트: {out} (백테스트 {tag or '없음'})")
     return out
 
