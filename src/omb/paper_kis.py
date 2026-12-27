@@ -37,7 +37,15 @@ def target_weights(cfg: dict, key: str = "s5a", log=print) -> tuple[dict[str, fl
 
 
 def run(cfg: dict, key: str = "s5a", send: bool = False, log=print) -> list[dict]:
-    w, asof, reasons = target_weights(cfg, key, log)
+    if key == "live":   # 실전 조합(config live.weights)을 모의계좌로 그대로 연습
+        from .live import combined_weights
+        lw = cfg.get("live", {}).get("weights") or {}
+        if not lw:
+            raise SystemExit("config live.weights 가 비어 있음")
+        w = combined_weights(cfg, list(lw), log)
+        asof, reasons = "실전 조합 " + "+".join(f"{k} {x:.0%}" for k, x in lw.items()), []
+    else:
+        w, asof, reasons = target_weights(cfg, key, log)
     log(f"[{key}] {asof} 장 마감 기준 목표 비중 (현금 {1 - sum(w.values()):.1%}):")
     for t, x in sorted(w.items(), key=lambda kv: -kv[1]):
         log(f"  {t:6s} {x:6.1%}")

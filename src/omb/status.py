@@ -63,6 +63,13 @@ def collect(site: Path) -> dict:
     dates = pj.get("dates") or []
     st["site"] = {"built": pj.get("built"), "paper_start": pj.get("start"), "paper_days": len(dates),
                   "last_date": dates[-1] if dates else None}
+    plog = _json(DATA / "paper_log.json") or {}
+    if plog and dates and dates[-1] in plog:   # 고정 기록과 지금 다시 계산한 값이 다르면 코드 변경이 지난 결과를 바꾼 것
+        cur = {k: v["equity"][-1] for k, v in (pj.get("all") or {}).items() if v.get("equity")}
+        old = plog[dates[-1]]
+        st["site"]["paper_log_days"] = len(plog)
+        st["site"]["paper_changed_by_code"] = sorted(k for k in cur if k in old and old[k] and cur[k]
+                                                     and abs(cur[k] / old[k] - 1) > 0.001)
     vj = _json(DATA / "verify.json") or {}
     st["strategies"] = [{"k": r.get("k"), "name": r.get("name"), "verdict": r.get("verdict"),
                          "traded": r.get("pret") not in (None, 0, 0.0),

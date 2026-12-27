@@ -129,6 +129,23 @@ def paper(cfg: dict, base: Market | None = None) -> dict:
     return out
 
 
+PAPER_LOG = DATA / "paper_log.json"   # 가상 운용 평가금액 고정 기록 (한 번 적은 날짜는 다시 안 바꿈)
+
+
+def _freeze_paper(pj: dict) -> None:
+    """가상 운용은 매번 처음부터 다시 계산되므로, 나중에 코드를 고치면 지난 결과도 바뀜.
+    날짜별 평가금액을 처음 계산된 값으로 고정 기록해 두고, 다시 계산한 값과 비교할 수 있게 함."""
+    log = json.loads(PAPER_LOG.read_text()) if PAPER_LOG.exists() else {}
+    dates = pj.get("dates") or []
+    for i, d in enumerate(dates):
+        if d in log:
+            continue
+        log[d] = {k: v["equity"][i] for k, v in (pj.get("all") or {}).items() if i < len(v.get("equity") or [])}
+    tmp = PAPER_LOG.with_suffix(".tmp")
+    tmp.write_text(json.dumps(dict(sorted(log.items()))))
+    tmp.replace(PAPER_LOG)
+
+
 def build(out: Path | None = None, log=print) -> Path:
     out = Path(out or os.environ.get("OMB_SITE") or ROOT / "site")
     cfg = load_config(None)
@@ -151,6 +168,7 @@ def build(out: Path | None = None, log=print) -> Path:
     pj = paper(cfg, base=mkt)
     pj["built"] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     (tmp / "paper.json").write_text(json.dumps(pj, ensure_ascii=False))
+    _freeze_paper(pj)
     # 실전 투입 검증 (사이트와 실전 선정이 같은 판정 사용)
     past = {}
     if tag:

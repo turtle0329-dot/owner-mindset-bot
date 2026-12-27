@@ -120,7 +120,7 @@ def main():
     u.add_argument("--weekly", action="store_true", help="재무제표, S&P500 구성, 13F 까지 갱신")
     sub.add_parser("kis-check", help="한투 모의투자 연결 확인 (토큰, 잔고, 시세)")
     k = sub.add_parser("kis-paper", help="한투 모의계좌를 전략 목표 비중에 맞추기 (기본: 계획만)")
-    k.add_argument("--strategy", default="s5a")
+    k.add_argument("--strategy", default="live", help="live = 실전 조합 (config live.weights), 또는 s1~s8")
     k.add_argument("--send", action="store_true", help="실제로 모의투자 주문 전송")
     lv = sub.add_parser("kis-live", help="실전: 검증 통과 상위 전략을 한투 실계좌로 (기본: 계획만, 잠금 4개)")
     lv.add_argument("--send", action="store_true")
