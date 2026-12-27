@@ -11,7 +11,13 @@ fi
 $PY -u -m omb.cli fetch --tiingo-only
 LEFT=$($PY -c "import json,os;p='data/prices_missing.json';print(sum(v=='yahoo' for v in json.load(open(p)).values()) if os.path.exists(p) else 0)")
 echo "Tiingo 남은 종목 $LEFT"
+# 백테스트에 영향 주는 코드의 마지막 커밋. 바뀌면 백테스트 다시 (전략 추가, 버그 수정 반영)
+CODE=$(git log -1 --format=%H -- src/omb/strategies src/omb/backtest.py src/omb/market.py src/omb/fundamental.py src/omb/data_sec.py src/omb/metrics.py config.yaml)
 if [ "$LEFT" = "0" ] && [ ! -f reports/full_v2/summary.md ]; then
   $PY -u -m omb.cli fetch --no-tiingo        # 새로 받은 상장폐지 종목의 재무제표
-  $PY -u -m omb.cli backtest --tag full_v2 && $PY -m omb.viewer full_v2
+  $PY -u -m omb.cli backtest --tag full_v2 && $PY -m omb.viewer full_v2 && echo "$CODE" > reports/full_v2/code.txt
+elif [ "$LEFT" = "0" ] && [ "$(cat reports/full_v2/code.txt 2>/dev/null)" != "$CODE" ]; then
+  echo "코드 바뀜: 백테스트 다시"
+  $PY -u -m omb.cli backtest --tag full_new && $PY -m omb.viewer full_new && echo "$CODE" > reports/full_new/code.txt \
+    && rm -rf reports/full_v2.old && mv reports/full_v2 reports/full_v2.old && mv reports/full_new reports/full_v2
 fi

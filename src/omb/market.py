@@ -147,8 +147,13 @@ class Market:
         df["sector"] = self.sector.reindex(names).values
         sr = self.sector_rank.iloc[i]
         df["sector_rank"] = df["sector"].map(sr).fillna(0.5)
-        if len(self.snap) and date in self.snap.index.get_level_values(0):
-            s = self.snap.loc[date].reindex(names)
+        sd = None
+        if len(self.snap):   # 그 날 이전 가장 최근 월초 재무 (가상 운용 첫날처럼 월초가 아닌 날도)
+            sdates = self.snap.index.get_level_values(0).unique().sort_values()
+            j = sdates.searchsorted(date, side="right") - 1
+            sd = sdates[j] if j >= 0 else None
+        if sd is not None:
+            s = self.snap.loc[sd].reindex(names)
             df = df.join(s)
             # 공시 당시 시총 x 이후 주가 수익률: 액면분할 후 옛 주식수 x 새 주가로 시총이 1/10 되는 문제 방지
             pos = self.idx.searchsorted(pd.to_datetime(df["sh_filed"]).fillna(date), side="right") - 1

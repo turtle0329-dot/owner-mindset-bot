@@ -82,6 +82,8 @@ def paper(cfg: dict, base: Market | None = None) -> dict:
         mkt.start_i = int(base.idx.searchsorted(pd.Timestamp(start)))
     else:
         mkt = Market(cfg, start, None, log=lambda *a: None, with_fundamentals=True, warm_days=1500)
+    # 첫날도 월초처럼 매매: 월 1회 전략이 다음 달까지 현금으로 기다리지 않게
+    mkt.month_start = set(mkt.month_start) | {mkt.start_i}
     if mkt.start_i < len(mkt.idx):
         eq, trades, acct = run_strategy(ALL[KEY](cfg), mkt, capital, cfg, log=lambda *a: None)
         spy = mkt.closef["SPY"].iloc[mkt.start_i:]
