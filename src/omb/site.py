@@ -180,6 +180,9 @@ def build(out: Path | None = None, log=print) -> Path:
         vj["live"]["status"] = json.loads(ls.read_text())
     if stop.exists():
         vj["live"]["stopped"] = stop.read_text().strip()
+    lr = DATA / "live_run.json"
+    if lr.exists():
+        vj["live"]["run"] = json.loads(lr.read_text())
     (tmp / "verify.json").write_text(json.dumps(vj, ensure_ascii=False))
     VERIFY.write_text(json.dumps(vj, ensure_ascii=False))
     if out.exists():

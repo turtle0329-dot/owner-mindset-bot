@@ -78,8 +78,16 @@ def cmd_kis_paper(a, cfg):
 
 
 def cmd_kis_live(a, cfg):
+    import json
+    from datetime import datetime
     from . import live
-    live.run(cfg, send=a.send)
+    t = datetime.now().isoformat(timespec="minutes")
+    try:
+        live.run(cfg, send=a.send)
+    except Exception as e:   # 실패를 사이트에 표시: 이 날은 중단 감시도 안 된 것
+        live.RUN.write_text(json.dumps({"time": t, "ok": False, "msg": f"{type(e).__name__}: {e}"[:300]}, ensure_ascii=False))
+        raise
+    live.RUN.write_text(json.dumps({"time": t, "ok": True}))
 
 
 def cmd_backtest(a, cfg):

@@ -71,7 +71,7 @@ def test_send_orders_scales_buys_to_cash():
     k = K()
     orders = [{"ticker": "A", "side": "BUY", "qty": 10, "price": 100.0},
               {"ticker": "B", "side": "SELL", "qty": 2, "price": 50.0}]
-    out = broker_kis.send_orders(k, orders, {"A": "NASD", "B": "NYSE"}, True, wait_after_sells=0)
+    out = broker_kis.send_orders(k, orders, {"A": "NASD", "B": "NYSE"}, True, wait_after_sells=0, fill_wait=0)
     assert k.sent[0][1] == "SELL"                       # 매도 먼저
     assert k.sent[1] == ("A", "BUY", 9)                 # $1000 / $100.5 -> 9주로 축소
     assert out[1]["qty"] == 9
@@ -87,3 +87,31 @@ def test_live_breach_rules():
     assert lag_warning(st, 1900.0, 660.0, 25, lc).startswith("SPY 대비 부진")
     assert lag_warning(st, 1900.0, 660.0, 5, lc) is None                    # 20일 전에는 비교 안 함
     assert breach(st, 1900.0, 660.0, 25, {**lc, "lag_action": "stop"}).startswith("SPY 대비 부진")
+
+
+def test_check_fills_marks_unfilled(monkeypatch):
+    monkeypatch.setattr(broker_kis.time, "sleep", lambda s: None)
+
+    class K:
+        def holdings(self):
+            return {"A": {"qty": 15}, "B": {"qty": 2}}   # A 10주 중 5주 체결, B 매도 미체결
+
+    orders = [{"ticker": "A", "side": "BUY", "qty": 10, "have": 10, "result": "접수 1"},
+              {"ticker": "B", "side": "SELL", "qty": 2, "have": 2, "result": "접수 2"},
+              {"ticker": "C", "side": "BUY", "qty": 1, "have": 0, "result": "건너뜀"}]
+    broker_kis.check_fills(K(), orders, 1, log=lambda *a: None)
+    assert "일부 체결 5/10" in orders[0]["result"]
+    assert "미체결" in orders[1]["result"]
+    assert orders[2]["result"] == "건너뜀"
+
+
+def test_breach_without_spy_and_sent_today(tmp_path):
+    from omb.live import breach, lag_warning
+    lc = {"stop_loss_pct": 0.20, "lag_action": "warn"}
+    st = {"equity": 2000.0, "spy": 600.0}
+    assert breach(st, 1500.0, None, 30, lc).startswith("손실 한도")   # SPY 시세 없어도 손실 한도는 확인
+    assert lag_warning(st, 1500.0, None, 30, lc) is None
+    f = tmp_path / "sent.txt"
+    assert not broker_kis.sent_today(f)
+    broker_kis.mark_sent(f)
+    assert broker_kis.sent_today(f)

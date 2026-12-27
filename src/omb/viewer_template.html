@@ -127,6 +127,7 @@ function drawRank() {
   const L = V && V.live;
   $('liveNote').innerHTML = L ? esc(`실전: ${L.enabled ? '켜짐' : '꺼짐'}, 지금 기준 선정 ${L.picks.length ? L.picks.map(k => NAME[k]).join(', ') : '없음'}.`)
     + (L.status ? esc(` 실전 ${L.status.date} 시작, ${L.status.days}일째.`) : '')
+    + (L.run && !L.run.ok ? ` <span class="pick">실전 실행 실패 ${esc(L.run.time)}: ${esc(L.run.msg)} (이 날은 손실 한도 감시도 안 됨)</span>` : '')
     + (L.stopped ? ` <span class="pick">중단됨: ${esc(L.stopped)}</span>` : L.status && L.status.warning ? ` <span class="pick">경고: ${esc(L.status.warning)}</span>` : '') : '';
   const rs = rows(), spy = rs.find(r => r.k === 'SPY'), list = rs.filter(r => r.k !== 'SPY');
   const key = r => sortBy === 'ret' ? (days ? r.pret : r.cagr) : (days ? r.pmdd : r.mdd);

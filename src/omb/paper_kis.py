@@ -13,7 +13,7 @@ import json
 from datetime import datetime
 
 from .backtest import ALL, run_strategy
-from .broker_kis import KIS, plan_orders, send_orders
+from .broker_kis import KIS, mark_sent, plan_orders, send_orders, sent_today
 from .config import DATA
 from .market import Market
 
@@ -59,6 +59,12 @@ def run(cfg: dict, key: str = "s5a", send: bool = False, log=print) -> list[dict
     orders = plan_orders(w, qty, prices, cash)
     if not orders:
         log("주문 없음 (목표와 차이 작음)")
+    sent_file = DATA / f"kis_sent_{key}.txt"
+    if send and sent_today(sent_file):
+        log("오늘 이미 주문을 보냄: 계획만 출력 (중복 주문 방지)")
+        send = False
+    if send and orders:
+        mark_sent(sent_file)
     orders = send_orders(k, orders, excg, send, log)
     LOG.parent.mkdir(parents=True, exist_ok=True)
     new = not LOG.exists()

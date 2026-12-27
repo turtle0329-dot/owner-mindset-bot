@@ -159,6 +159,15 @@ class KIS:
         return j.get("output") or {}
 
 
+def sent_today(path) -> bool:
+    """오늘 이미 주문을 보냈는지. 같은 날 다시 실행해도 주문이 두 번 나가지 않게 (잔고 반영이 늦을 때 중복 매수 방지)."""
+    return path.exists() and path.read_text().strip() == datetime.now().date().isoformat()
+
+
+def mark_sent(path) -> None:
+    path.write_text(datetime.now().date().isoformat())
+
+
 def plan_orders(weights: dict[str, float], holdings: dict[str, float], prices: dict[str, float],
                 cash: float, band: float = 0.2, min_usd: float = 50.0, budget: float | None = None) -> list[dict]:
     """목표 비중 -> 주문 목록 (매도 먼저). 목표와 차이가 목표의 band(20%) 미만이면 그대로 둠.
@@ -185,7 +194,7 @@ def plan_orders(weights: dict[str, float], holdings: dict[str, float], prices: d
 
 
 def send_orders(k: "KIS", orders: list[dict], excg: dict[str, str], send: bool, log=print,
-                wait_after_sells: float = 30.0) -> list[dict]:
+                wait_after_sells: float = 30.0, fill_wait: float = 60.0) -> list[dict]:
     """매도 먼저 보내고, 매도 대금이 들어올 시간을 준 뒤 주문가능 금액을 다시 읽어 매수 수량을 맞춤.
     각 주문에 limit, result 를 채워 돌려줌."""
     sells = [o for o in orders if o["side"] == "SELL"]
@@ -220,4 +229,30 @@ def send_orders(k: "KIS", orders: list[dict], excg: dict[str, str], send: bool, 
             cash -= q * o["limit"]
         except Exception as e:
             o["result"] += f"실패: {e}"
+    if fill_wait:
+        check_fills(k, sells + buys, fill_wait, log)
     return sells + buys
+
+
+def check_fills(k: "KIS", orders: list[dict], wait: float = 60.0, log=print) -> None:
+    """주문 뒤 잔고를 다시 읽어 체결 여부를 결과에 붙임. '접수' 를 '샀다' 로 착각하지 않게.
+    미체결은 지정가 당일 주문이라 장 마감에 사라지고, 다음 실행 때 잔고 기준으로 다시 계산됨 (중복 주문 없음)."""
+    sent = [o for o in orders if "접수" in o.get("result", "")]
+    if not sent:
+        return
+    time.sleep(wait)
+    try:
+        now = {t: h["qty"] for t, h in k.holdings().items()}
+    except Exception as e:
+        log(f"체결 확인 실패 (잔고 조회): {e}")
+        return
+    for o in sent:
+        want = o["have"] + (o["qty"] if o["side"] == "BUY" else -o["qty"])
+        got = now.get(o["ticker"], 0)
+        done = abs(got - o["have"])
+        if (o["side"] == "BUY" and got >= want) or (o["side"] == "SELL" and got <= want):
+            o["result"] += ", 체결 확인"
+        elif done > 0:
+            o["result"] += f", 일부 체결 {done:.0f}/{o['qty']}주 (나머지는 다음 실행에서 다시)"
+        else:
+            o["result"] += ", 아직 미체결 (잔고 반영 지연일 수 있음. 다음 실행에서 잔고 기준으로 다시)"
