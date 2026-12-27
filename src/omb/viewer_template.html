@@ -134,10 +134,10 @@ function drawRank() {
   if (!sel || !list.some(r => r.k === sel)) sel = list.length ? list[0].k : null;
   const tr = (r, n) => `<tr data-k="${r.k}" class="${r.k === 'SPY' ? 'base' : ''}${r.k === sel ? ' sel' : ''}"><td class="no">${n ?? ''}</td>
     <td class="nm" data-r="${n ? n + '위' : '기준'}">${esc(r.name || NAME[r.k])}${r.desc ? `<div class="desc">${esc(r.desc)}</div>` : ''}</td>
-    <td class="n" data-l="가상 운용 수익">${sg(r.pret)}</td><td class="n" data-l="가상 운용 낙폭">${pct(r.pmdd)}</td><td class="n" data-l="백테스트 연복리">${sg(r.cagr)}</td><td class="n" data-l="백테스트 최대낙폭">${pct(r.mdd)}</td>
+    <td class="n" data-l="가상 운용 수익">${sg(r.pret)}</td><td class="n" data-l="가상 운용 낙폭">${pct(r.pmdd)}</td><td class="n" data-l="백테스트 연복리">${sg(r.cagr)}</td><td class="n" data-l="백테스트 최대낙폭">${pct(r.mdd)}</td><td class="n mut" data-l="최근 1년 (참고)">${sg(r.r1)}</td>
     <td class="vd">${r.k === 'SPY' ? '<span>기준</span>' : `<b class="${r.v === '실전 후보' ? 'go' : ''}">${r.v}</b><span>${esc(r.why)}</span>`}</td></tr>`;
-  $('rk').innerHTML = `<thead><tr><th></th><th>전략</th><th class="n">가상 운용<br>수익</th><th class="n">가상 운용<br>낙폭</th><th class="n">백테스트<br>연복리</th><th class="n">백테스트<br>최대낙폭</th><th>판정</th></tr></thead><tbody>`
-    + (list.length ? list.map((r, i) => tr(r, i + 1)).join('') + (spy ? tr(spy) : '') : '<tr><td colspan="7" class="mut">아직 자료가 없습니다.</td></tr>') + '</tbody>';
+  $('rk').innerHTML = `<thead><tr><th></th><th>전략</th><th class="n">가상 운용<br>수익</th><th class="n">가상 운용<br>낙폭</th><th class="n">백테스트<br>연복리</th><th class="n">백테스트<br>최대낙폭</th><th class="n" title="설정을 고를 때 이미 쓴 자료라 검증이 아님. 판정에 안 씀">최근 1년<br>(참고)</th><th>판정</th></tr></thead><tbody>`
+    + (list.length ? list.map((r, i) => tr(r, i + 1)).join('') + (spy ? tr(spy) : '') : '<tr><td colspan="8" class="mut">아직 자료가 없습니다.</td></tr>') + '</tbody>';
   $('rk').querySelectorAll('tbody tr[data-k]').forEach(t => t.onclick = () => { if (t.dataset.k === 'SPY') return; sel = t.dataset.k; drawRank(); drawChart(); });
 }
 

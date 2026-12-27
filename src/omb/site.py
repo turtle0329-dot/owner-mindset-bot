@@ -158,7 +158,7 @@ def build(out: Path | None = None, log=print) -> Path:
         cs0 = verify.combo_series(eqdf, lw) if lw else pd.Series(dtype=float)
         if len(cs0):
             eqdf["LIVE"] = cs0
-        past = verify.past_metrics(eqdf)
+        past = verify.past_metrics(eqdf, max(len(pj.get("dates") or []) - 1, 0))
     if lw and pj.get("all") and pj.get("dates"):
         pe = pd.DataFrame({k: v["equity"] for k, v in pj["all"].items() if k in lw}, index=pd.to_datetime(pj["dates"]))
         if len(pe.columns) == len(lw) and len(pe.dropna()) > 1:

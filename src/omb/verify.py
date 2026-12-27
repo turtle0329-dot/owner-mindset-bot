@@ -6,6 +6,9 @@
   2) 가상 수익이 SPY 보다 2%p 넘게 뒤지지 않음
   3) 백테스트 최대낙폭이 -40% 보다 작음
   4) 2010년 이후 SPY 를 이긴 해가 절반 이상, 또는 샤프가 SPY 이상 (방어형)
+  5) 가상 운용 20거래일 이상이면, 가상 수익이 백테스트(2010-06~)의 같은 길이 구간 수익 중 하위 5% 이상
+     (2026-12-27 재판 4 판결로 가상 운용 결과를 보기 전에 정한 기준. docs/experiments.md)
+참고 열 '최근 1년' 은 설정을 고를 때 이미 쓴 자료라 검증이 아님. 판정에 쓰지 않고 보여주기만 함.
 """
 from __future__ import annotations
 
@@ -14,6 +17,8 @@ import pandas as pd
 from . import metrics
 
 PAST_FROM = "2010-06-01"
+LOW_PCT = 0.05        # 가상 수익 이상 기준: 백테스트 같은 길이 구간의 하위 5%
+LOW_MIN_DAYS = 20     # 이보다 짧으면 이 기준은 안 씀
 NAMES = {
     "s1": ("자산배분", "ETF 7개(주식, 채권, 금, 원자재) 비중을 위험 대비 수익이 가장 좋게 맞추고 매달 조정"),
     "s2": ("모멘텀", "대형주 50개 중 최근 1년 많이 오른 5개 (같은 업종은 1개만), 매달 교체"),
@@ -54,7 +59,8 @@ def live_name(weights: dict[str, float]) -> tuple[str, str]:
     return "실전 조합", " + ".join(parts) + " (%), 매년 1월 비중 다시 맞춤. 실전은 이 조합으로 판정"
 
 
-def past_metrics(equity: pd.DataFrame) -> dict:
+def past_metrics(equity: pd.DataFrame, window: int = 0) -> dict:
+    """window: 가상 운용 거래일 수. LOW_MIN_DAYS 이상이면 같은 길이 구간 수익의 하위 LOW_PCT 값(low)을 계산."""
     out = {}
     e = equity.loc[PAST_FROM:]
     spy_y = None
@@ -63,7 +69,10 @@ def past_metrics(equity: pd.DataFrame) -> dict:
         if len(s) < 2:
             continue
         m = metrics.summary(s)
-        out[k] = {"cagr": m["cagr"], "mdd": m["mdd"], "sharpe": m["sharpe"], "yearly": m.get("yearly", {})}
+        out[k] = {"cagr": m["cagr"], "mdd": m["mdd"], "sharpe": m["sharpe"], "yearly": m.get("yearly", {}),
+                  "r1": float(s.iloc[-1] / s.iloc[-253] - 1) if len(s) > 252 else None}
+        if window >= LOW_MIN_DAYS and len(s) > window * 2:
+            out[k]["low"] = float((s / s.shift(window) - 1).dropna().quantile(LOW_PCT))
     spy_y = out.get("SPY", {}).get("yearly", {})
     for k, m in out.items():
         ys = [y for y in m["yearly"] if y in spy_y]
@@ -86,7 +95,8 @@ def judge(past: dict, paper: dict | None, min_days: int = 60) -> list[dict]:
         r = {"k": k, "name": nm[0], "desc": nm[1],
              "pret": p.get("ret") if p else None, "pmdd": p.get("mdd") if p else None,
              "cagr": b["cagr"] if b else None, "mdd": b["mdd"] if b else None, "sharpe": b["sharpe"] if b else None,
-             "beat": b.get("beat") if b else None, "years": b.get("years") if b else None, "days": days}
+             "beat": b.get("beat") if b else None, "years": b.get("years") if b else None, "days": days,
+             "r1": b.get("r1") if b else None}
         if k == "SPY":
             r["verdict"], r["why"] = "기준", ""
             rows.append(r)
@@ -98,6 +108,9 @@ def judge(past: dict, paper: dict | None, min_days: int = 60) -> list[dict]:
         fail, notes = [], []
         if spy_p and r["pret"] is not None and r["pret"] < spy_p["ret"] - 0.02:
             fail.append("가상 수익이 SPY보다 2%p 넘게 낮음")
+        low = b.get("low") if b else None
+        if low is not None and days >= LOW_MIN_DAYS and r["pret"] is not None and r["pret"] < low:
+            fail.append(f"가상 수익 {r['pret']:.1%} 가 백테스트 {days}일 구간 하위 5% ({low:.1%}) 아래")
         if r["mdd"] is not None and r["mdd"] <= -0.40:
             fail.append(f"백테스트 최대낙폭 {r['mdd']:.0%}")
         if b and r["years"]:

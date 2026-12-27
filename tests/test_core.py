@@ -47,3 +47,18 @@ def test_quality_pass_roe_rule():
     rows = per_company_rows(a).iloc[[-1]]
     rows.index = ["X"]
     assert bool(quality_pass(rows, pd.Series({"X": "XLK"}), {"roe_years_pass": 4, "max_debt_to_equity": 2.0})["X"])
+
+
+def test_verify_low_rule():
+    import numpy as np
+    import pandas as pd
+    from omb import verify
+    idx = pd.bdate_range("2010-01-01", periods=1500)
+    eq = pd.DataFrame({"s2": 100 * np.exp(np.linspace(0, 1, 1500)), "SPY": 100 * np.exp(np.linspace(0, 0.8, 1500))}, index=idx)
+    p = verify.past_metrics(eq, 59)
+    assert p["s2"]["low"] > 0 and p["s2"]["r1"] is not None
+    pa = {"dates": list(range(60)), "all": {"SPY": {"ret": -0.05, "mdd": -0.05}, "s2": {"ret": -0.04, "mdd": -0.04}}}
+    r = {x["k"]: x for x in verify.judge(p, pa)}
+    assert r["s2"]["verdict"] == "보류" and "하위 5%" in r["s2"]["why"]
+    p0 = verify.past_metrics(eq, 10)
+    assert "low" not in p0["s2"]
