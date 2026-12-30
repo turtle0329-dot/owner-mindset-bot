@@ -1,3 +1,6 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>트레이닝뷰</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -9,7 +12,25 @@
    COLOUR 무채색 2 (흰, 회색) + 강조 1 (주황): 누른 전략만 주황
    TYPE Inter Tight(숫자) + IBM Plex Sans KR
    LAYOUT 제목과 탭 한 줄, 표, 차트. 폰은 표가 카드로 */
-:root{color-scheme:dark;--bg:#111;--panel:#161616;--line:#262626;--ink:#ececec;--mut:#8a8a8a;--acc:#ff7a1a}
+:root{color-scheme:dark;--bg:#111;--panel:#161616;--line:#262626;--ink:#ececec;--mut:#8a8a8a;--acc:#ff7a1a;--hov:#171717;--selbg:#1a140f;--seldesc:#c9a58a;--bar:#222;--bar2:#555;--grid:#1c1c1c;--other:#4a4a4a;--spy:#9a9a9a}
+:root[data-theme=light]{color-scheme:light;--bg:#f6f6f4;--panel:#ffffff;--line:#e2e2df;--ink:#1a1a1a;--mut:#6f6f6f;--acc:#e0600a;--hov:#efefec;--selbg:#fdf1e7;--seldesc:#9a6a45;--bar:#e6e6e3;--bar2:#b5b5b5;--grid:#ececea;--other:#c4c4c4;--spy:#777}
+/* 재판 12 조건: 화면 모양만. 넣음 = 큰 카드(평가금액, 시작 대비 원/%, 작은 선), 판정 기준 칸, 밝은/어두운 전환.
+   뺌 = 오늘 손익, 주문 가능, 1분봉, 종목 버튼, 수익률 1등 칸. 매매 코드는 안 건드림 */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:0 0 18px}
+.card .who{color:var(--mut);font-size:13px}
+.card .who b{color:var(--acc);font-weight:600}
+.card .big{font:600 34px/1.15 "Inter Tight",sans-serif;letter-spacing:-.01em;margin:4px 0 2px}
+.card .vs{font-size:14px;color:var(--mut)}
+.card svg{display:block;width:100%;height:56px;margin:10px 0 12px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tile{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.tile span{display:block;color:var(--mut);font-size:11.5px}
+.tile b{font:600 17px "Inter Tight","IBM Plex Sans KR",sans-serif}
+.tile i{display:block;font-style:normal;color:var(--mut);font-size:11px}
+.tile.ok b{color:var(--ink)} .tile.bad b{color:var(--acc)}
+@media(max-width:640px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.card .big{font-size:28px}}
+.ico{font:inherit;font-size:13px;color:var(--mut);background:transparent;border:1px solid var(--line);border-radius:6px;padding:8px 12px;min-height:38px;cursor:pointer}
+.hd{display:flex;gap:8px;align-items:center}
 *{box-sizing:border-box;min-width:0}
 body{background:var(--bg);color:var(--ink);font:15px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;margin:0;overflow-x:clip}
 .wrap{max-width:1080px;margin:0 auto;padding-block:22px 56px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
@@ -33,11 +54,11 @@ td.n,th.n{text-align:right}
 td.no{font:600 15px "Inter Tight",sans-serif;color:var(--mut);width:2em}
 td.nm{font-weight:600;white-space:normal;min-width:14em}
 .desc{font-weight:400;font-size:12.5px;color:var(--mut);margin-top:2px;max-width:24em}
-tr.sel .desc{color:#c9a58a}
+tr.sel .desc{color:var(--seldesc)}
 tr.base td{color:var(--mut);font-weight:400}
 .vt tbody tr{cursor:pointer}
-.vt tbody tr:hover td{background:#171717}
-.vt tr.sel td{background:#1a140f}
+.vt tbody tr:hover td{background:var(--hov)}
+.vt tr.sel td{background:var(--selbg)}
 .vt tr.sel td.nm,.vt tr.sel td.no{color:var(--acc)}
 .vt tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
 .pick{color:var(--acc);font-weight:600}
@@ -47,9 +68,9 @@ tr.base td{color:var(--mut);font-weight:400}
 .vd span{color:var(--mut)}
 #chart{height:min(48vh,420px);margin-top:4px}
 .line{display:grid;grid-template-columns:5em minmax(0,1fr) 4em;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
-.line .bar{height:6px;background:#222;border-radius:3px;overflow:hidden}
+.line .bar{height:6px;background:var(--bar);border-radius:3px;overflow:hidden}
 .line .bar i{display:block;height:100%;background:var(--ink)}
-.line.cash .bar i{background:#555}
+.line.cash .bar i{background:var(--bar2)}
 .cols{display:grid;grid-template-columns:minmax(0,1fr);gap:0 40px}
 @media(min-width:860px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 .empty{color:var(--mut);padding:18px 0;border-bottom:1px solid var(--line)}
@@ -57,7 +78,7 @@ tr.base td{color:var(--mut);font-weight:400}
 h1{font-size:22px}
 .vt thead{display:none}
 .vt tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:12px 8px;border-bottom:1px solid var(--line)}
-.vt tr.sel{box-shadow:inset 3px 0 0 var(--acc);background:#1a140f}
+.vt tr.sel{box-shadow:inset 3px 0 0 var(--acc);background:var(--selbg)}
 .vt tr.sel td,.vt tbody tr:hover td{background:transparent}
 .vt tr.sel td:first-child{box-shadow:none}
 .vt td{border:0;padding:3px 4px;white-space:normal}
@@ -66,16 +87,24 @@ h1{font-size:22px}
 .vt td.nm::before{content:attr(data-r);color:var(--mut);margin-right:8px;font-weight:400}
 .vt td.n{text-align:left}
 .vt td.n::before{content:attr(data-l);display:block;color:var(--mut);font-size:11.5px;font-family:"IBM Plex Sans KR",sans-serif}
+/* 휴대폰: 누르지 않은 전략은 한 줄 (이름, 가상 수익, 판정) -> 9개가 한 화면에. 누른 전략만 자세히 */
+.vt tr:not(.sel){grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:0 10px;padding:9px 8px}
+.vt tr:not(.sel) td.nm,.vt tr:not(.sel) td.vd{grid-column:auto}
+.vt tr:not(.sel) td.n:not(.pr),.vt tr:not(.sel) .desc,.vt tr:not(.sel) td.vd span{display:none}
+.vt tr:not(.sel) td.n.pr::before{display:none}
+.vt tr:not(.sel) td.vd b{margin:0}
 }
 </style>
 
 <div class="wrap">
   <header>
     <h1>트레이닝뷰<small id="asof"></small></h1>
-    <div class="seg" role="tablist"><button id="tRank" aria-pressed="true">순위</button><button id="tToday" aria-pressed="false">오늘</button></div>
+    <div class="hd"><button class="ico" id="theme">밝게</button>
+    <div class="seg" role="tablist"><button id="tRank" aria-pressed="true">순위</button><button id="tToday" aria-pressed="false">오늘</button></div></div>
   </header>
 
   <section id="vRank">
+    <div class="card" id="card"></div>
     <div class="row"><div class="mut" id="rkSub">불러오는 중</div>
       <div class="seg"><button id="sR" aria-pressed="true">수익순</button><button id="sD" aria-pressed="false">손실 적은 순</button></div></div>
     <div class="scroll"><table class="vt" id="rk"></table></div>
@@ -107,13 +136,15 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const pct = (x, d=1) => x == null || isNaN(x) ? '-' : (x*100).toFixed(d) + '%';
 const sg = (x, d=1) => x == null || isNaN(x) ? '-' : (x >= 0 ? '+' : '') + pct(x, d);
 const usd = x => '$' + Math.round(x).toLocaleString('en-US');
-const ORDER = ['s5a','s5b','s4','s1','s2','s3','s6','s7','s8','SPY'];
-const NAME = {s1:'자산배분', s2:'모멘텀', s3:'기술적', s4:'버핏', s5a:'우량+모멘텀', s6:'그리드', s7:'공격형', s8:'추세 자산배분', s5b:'우량+모멘텀+Claude', SPY:'SPY'};
+const ORDER = ['s5a','s5b','s4','s1','s2','s3','s6','s7','s8','LIVE','SPY'];
+const NAME = {LIVE:'실전 조합', s1:'자산배분', s2:'모멘텀', s3:'기술적', s4:'버핏', s5a:'우량+모멘텀', s6:'그리드', s7:'공격형', s8:'추세 자산배분', s5b:'우량+모멘텀+Claude', SPY:'SPY'};
 const COL = {s5a:'#ffffff', s4:'#c4c4c4', s1:'#9c9c9c', s2:'#7a7a7a', s3:'#5e5e5e', s6:'#6a6a6a', s7:'#505050', s8:'#b0b0b0', s5b:'#dddddd', SPY:'#8a8a8a'};
 const LS = {s5a:0, s4:0, s1:0, s2:0, s3:0, s6:0, s7:0, s8:0, s5b:1, SPY:2};
 const NEED = 60;
 let D = null, SG = null, PA = null, V = null, sortBy = 'ret', chartMode = 'past', chart = null, sel = null;
 const ACC = '#ff7a1a';
+const cv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const won = x => Math.round(x).toLocaleString('ko-KR') + '원';
 
 function rows() {   // 판정은 서버(verify.py)가 계산: 사이트와 실전 선정이 같은 결과
   if (V && V.rows) return V.rows.map(r => ({...r, v: r.verdict}));
@@ -132,14 +163,42 @@ function drawRank() {
   const rs = rows(), spy = rs.find(r => r.k === 'SPY'), list = rs.filter(r => r.k !== 'SPY');
   const key = r => sortBy === 'ret' ? (days ? r.pret : r.cagr) : (days ? r.pmdd : r.mdd);
   list.sort((a, b) => (key(b) ?? -9) - (key(a) ?? -9));
-  if (!sel || !list.some(r => r.k === sel)) sel = list.length ? list[0].k : null;
+  if (!sel || !list.some(r => r.k === sel)) sel = list.some(r => r.k === 'LIVE') ? 'LIVE' : list.length ? list[0].k : null;   // 처음엔 실전 조합 (수익 1등 아님)
   const tr = (r, n) => `<tr data-k="${r.k}" class="${r.k === 'SPY' ? 'base' : ''}${r.k === sel ? ' sel' : ''}"><td class="no">${n ?? ''}</td>
     <td class="nm" data-r="${n ? n + '위' : '기준'}">${esc(r.name || NAME[r.k])}${r.desc ? `<div class="desc">${esc(r.desc)}</div>` : ''}</td>
-    <td class="n" data-l="가상 운용 수익">${sg(r.pret)}</td><td class="n" data-l="가상 운용 낙폭">${pct(r.pmdd)}</td><td class="n" data-l="백테스트 연복리">${sg(r.cagr)}</td><td class="n" data-l="백테스트 최대낙폭">${pct(r.mdd)}</td><td class="n mut" data-l="최근 1년 (참고)">${sg(r.r1)}</td>
+    <td class="n pr" data-l="가상 운용 수익">${sg(r.pret)}</td><td class="n" data-l="가상 운용 낙폭">${pct(r.pmdd)}</td><td class="n" data-l="백테스트 연복리">${sg(r.cagr)}</td><td class="n" data-l="백테스트 최대낙폭">${pct(r.mdd)}</td><td class="n mut" data-l="최근 1년 (참고)">${sg(r.r1)}</td>
     <td class="vd">${r.k === 'SPY' ? '<span>기준</span>' : `<b class="${r.v === '실전 후보' ? 'go' : ''}">${r.v}</b><span>${esc(r.why)}</span>`}</td></tr>`;
   $('rk').innerHTML = `<thead><tr><th></th><th>전략</th><th class="n">가상 운용<br>수익</th><th class="n">가상 운용<br>낙폭</th><th class="n">백테스트<br>연복리</th><th class="n">백테스트<br>최대낙폭</th><th class="n" title="설정을 고를 때 이미 쓴 자료라 검증이 아님. 판정에 안 씀">최근 1년<br>(참고)</th><th>판정</th></tr></thead><tbody>`
     + (list.length ? list.map((r, i) => tr(r, i + 1)).join('') + (spy ? tr(spy) : '') : '<tr><td colspan="8" class="mut">아직 자료가 없습니다.</td></tr>') + '</tbody>';
   $('rk').querySelectorAll('tbody tr[data-k]').forEach(t => t.onclick = () => { if (t.dataset.k === 'SPY') return; sel = t.dataset.k; drawRank(); drawChart(); });
+  drawCard(rs);
+}
+
+function drawCard(rs) {   // 큰 카드 1개: 선택한 전략의 가상 운용 평가금액 + 판정 기준 칸 (수익 순위 아님)
+  const el = $('card'), r = rs.find(x => x.k === sel), spy = rs.find(x => x.k === 'SPY');
+  const e = PA && PA.all && PA.all[sel] ? (PA.all[sel].equity || []).filter(x => x != null) : [];
+  if (!r || e.length < 1 || !PA.capital) { el.innerHTML = '<div class="who">가상 운용 자료가 쌓이면 여기에 평가금액이 나옵니다.</div>'; return; }
+  const krw = PA.capital_krw || 3000000, now = e[e.length - 1] / PA.capital * krw, diff = now - krw;
+  let svg = '';
+  if (e.length > 1) {
+    const lo = Math.min(...e), hi = Math.max(...e), w = 300, h = 56, sp = hi - lo || 1;
+    const pts = e.map((v, i) => `${(i / (e.length - 1) * w).toFixed(1)},${(h - 4 - (v - lo) / sp * (h - 8)).toFixed(1)}`).join(' ');
+    const y0 = (h - 4 - (PA.capital - lo) / sp * (h - 8)).toFixed(1);
+    svg = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">`
+      + (PA.capital >= lo && PA.capital <= hi ? `<line x1="0" x2="${w}" y1="${y0}" y2="${y0}" stroke="var(--line)" stroke-dasharray="3 4"/>` : '')
+      + `<polyline points="${pts}" fill="none" stroke="var(--acc)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+  }
+  const days = r.days || 0, gap = spy && spy.pret != null && r.pret != null ? r.pret - spy.pret : null;
+  const tile = (lab, val, sub, ok) => `<div class="tile ${ok == null ? '' : ok ? 'ok' : 'bad'}"><span>${lab}</span><b>${val}</b><i>${sub}</i></div>`;
+  el.innerHTML = `<div class="who"><b>${esc(r.name || NAME[sel])}</b> 가상 운용 (${esc(PA.start)} 시작, 300만 원 기준)</div>`
+    + `<div class="big">${won(now)}</div>`
+    + `<div class="vs">시작 ${won(krw)}보다 ${diff >= 0 ? '+' : '-'}${won(Math.abs(diff))} (${sg(e[e.length - 1] / PA.capital - 1, 2)})</div>` + svg
+    + `<div class="tiles">`
+    + tile('SPY 대비', gap == null ? '-' : (gap >= 0 ? '+' : '') + (gap * 100).toFixed(1) + '%p', '기준: -2%p 보다 위', gap == null ? null : gap >= -0.02)
+    + tile('가상 낙폭', pct(r.pmdd), '실전 중단: -20%', r.pmdd == null ? null : r.pmdd > -0.2)
+    + tile('남은 거래일', Math.max(0, NEED - days) + '일', `${days}/${NEED}일 채움`, null)
+    + tile('판정', esc(r.v || '-'), esc(r.why || '').slice(0, 22) || '-', r.v === '실전 후보' ? true : null)
+    + `</div>`;
 }
 
 function drawChart() {
@@ -152,15 +211,15 @@ function drawChart() {
     $('chNote').textContent = ''; return;
   }
   $('chart').innerHTML = '';
-  chart = LightweightCharts.createChart($('chart'), {autoSize:true, layout:{background:{color:'#111111'}, textColor:'#8a8a8a', fontFamily:'Inter Tight, sans-serif'},
-    grid:{vertLines:{visible:false}, horzLines:{color:'#1c1c1c'}}, rightPriceScale:{borderVisible:false, mode: live ? 0 : 1},
+  chart = LightweightCharts.createChart($('chart'), {autoSize:true, layout:{background:{color:cv('--bg')}, textColor:cv('--mut'), fontFamily:'Inter Tight, sans-serif'},
+    grid:{vertLines:{visible:false}, horzLines:{color:cv('--grid')}}, rightPriceScale:{borderVisible:false, mode: live ? 0 : 1},
     timeScale:{borderVisible:false, minBarSpacing:0.05}, crosshair:{mode:0}, localization:{locale:'ko-KR'}, handleScroll:false, handleScale:false});
   const keys = ORDER.filter(k => k !== sel).concat(sel ? [sel] : []);   // 선택한 선을 맨 위에
   for (const k of keys) {
     const v = live ? (PA.all[k] || {}).equity : (D.equity[k]);
     if (!v) continue;
     const on = k === sel, spy = k === 'SPY';
-    chart.addLineSeries({color: on ? ACC : spy ? '#9a9a9a' : '#4a4a4a', lineWidth: on ? 3 : spy ? 1.5 : 1.5, lineStyle: spy ? 2 : 0,
+    chart.addLineSeries({color: on ? cv('--acc') : spy ? cv('--spy') : cv('--other'), lineWidth: on ? 3 : spy ? 1.5 : 1.5, lineStyle: spy ? 2 : 0,
       priceLineVisible:false, lastValueVisible: on || spy, title: on || spy ? NAME[k] : '', crosshairMarkerVisible:false})
       .setData(dates.map((d, i) => ({time:d, value:v[i]})).filter(x => x.value != null));
   }
@@ -202,6 +261,11 @@ $('sR').onclick = () => { sortBy = 'ret'; press('sR', 'sD', true); drawRank(); }
 $('sD').onclick = () => { sortBy = 'dd'; press('sR', 'sD', false); drawRank(); };
 $('cPast').onclick = () => { chartMode = 'past'; press('cPast', 'cLive', true); drawChart(); };
 $('cLive').onclick = () => { chartMode = 'live'; press('cPast', 'cLive', false); drawChart(); };
+
+const setTheme = t => { document.documentElement.dataset.theme = t; $('theme').textContent = t === 'light' ? '어둡게' : '밝게';
+  try { localStorage.setItem('tv-theme', t); } catch (e) {} if (!$('vRank').hidden) drawChart(); };
+$('theme').onclick = () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+try { if (localStorage.getItem('tv-theme') === 'light') setTheme('light'); } catch (e) {}
 
 const get = u => fetch(u, {cache:'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null);
 Promise.all([get('data.json'), get('signal.json'), get('paper.json'), get('verify.json')]).then(([d, s, p, v]) => {

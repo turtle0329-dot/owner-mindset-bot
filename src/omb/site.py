@@ -75,7 +75,7 @@ def paper(cfg: dict, base: Market | None = None) -> dict:
         PAPER_START.write_text(date.today().isoformat())
     start = PAPER_START.read_text().strip()
     capital = cfg["capital_krw"] / cfg["usd_krw"]
-    out = {"start": start, "capital": capital, "dates": [], "equity": [], "spy": [], "positions": [], "trades": []}
+    out = {"start": start, "capital": capital, "capital_krw": cfg["capital_krw"], "dates": [], "equity": [], "spy": [], "positions": [], "trades": []}
     # 1번 전략은 3년치 가격으로 비중을 계산하므로 앞 자료를 넉넉히 (4년)
     if base is not None:   # 이미 불러온 자료 재사용 (시작 위치만 바꿈): 무료 서버에서 시간 절반
         mkt = copy.copy(base)
