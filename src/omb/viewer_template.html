@@ -198,7 +198,15 @@ function drawCard(rs) {   // 큰 카드 1개: 선택한 전략의 가상 운용 
     + tile('가상 낙폭', pct(r.pmdd), '실전 중단: -20%', r.pmdd == null ? null : r.pmdd > -0.2)
     + tile('남은 거래일', Math.max(0, NEED - days) + '일', `${days}/${NEED}일 채움`, null)
     + tile('판정', esc(r.v || '-'), esc(r.why || '').slice(0, 22) || '-', r.v === '실전 후보' ? true : null)
-    + `</div>`;
+    + `</div>` + downNote();
+}
+
+function downNote() {   // 참고 (재판 13, 판정에 안 씀): 가상 운용 기간에 하락장을 겪었는지
+  const e = PA && PA.all && PA.all.SPY ? (PA.all.SPY.equity || []).filter(x => x != null) : [];
+  if (e.length < 2) return '';
+  let pk = e[0], dd = 0;
+  for (const x of e) { pk = Math.max(pk, x); dd = Math.min(dd, x / pk - 1); }
+  return `<p class="note" style="margin-top:10px">참고: 가상 운용 기간 SPY 최대 하락 ${pct(dd)} -> ${dd <= -0.10 ? '하락장(-10% 이상)을 겪음' : '아직 하락장(-10% 이상) 없음, 오르는 장 위주 결과'}. 판정에는 안 씀.</p>`;
 }
 
 function drawChart() {

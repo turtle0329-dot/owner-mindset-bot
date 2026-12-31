@@ -81,6 +81,16 @@ def check(tag: str | None = None) -> dict:
     out["spy"]["after_tax_cagr"] = _after_tax(spy, capital, True)
     out["spy"]["after_tax_cagr_hold"] = _after_tax(spy, capital, False)   # 끝까지 안 팔고 마지막에 한 번 과세
     out["stop_test"] = {"stop": stop, "years": 2, **_stop_windows(s, spy, stop)}
+    # 참고 (재판 13, 판정에 안 씀): 가장 잘된 달 1~2개를 0% 로 바꿔도 결과가 유지되는가
+    yrs = (s.index[-1] - s.index[0]).days / 365.25
+    for k, x in (("live", s), ("spy", spy)):
+        mr = x.resample("ME").last().pct_change().dropna()
+        mr = pd.concat([pd.Series([x.resample("ME").last().iloc[0] / x.iloc[0] - 1], index=[mr.index[0] - pd.offsets.MonthEnd()]), mr])
+        out[k]["best_months"] = [{"month": str(d.date())[:7], "ret": float(r)} for d, r in mr.nlargest(2).items()]
+        for n in (1, 2):
+            m2 = mr.copy()
+            m2[mr.nlargest(n).index] = 0.0
+            out[k][f"cagr_wo_best{n}"] = float((1 + m2).prod() ** (1 / yrs) - 1)
     # 판결 기준: 실전 조합의 최대낙폭이 SPY 보다 확실히 작은가 (5%p 이상) + 세후 수익이 SPY 이상인가
     out["clearly_smaller_mdd"] = bool(out["live"]["mdd"] > out["spy"]["mdd"] + 0.05)
     out["after_tax_ok"] = bool(out["live"]["after_tax_cagr"] >= out["spy"]["after_tax_cagr"])
