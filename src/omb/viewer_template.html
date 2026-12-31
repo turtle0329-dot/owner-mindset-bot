@@ -198,7 +198,13 @@ function drawCard(rs) {   // 큰 카드 1개: 선택한 전략의 가상 운용 
     + tile('가상 낙폭', pct(r.pmdd), '실전 중단: -20%', r.pmdd == null ? null : r.pmdd > -0.2)
     + tile('남은 거래일', Math.max(0, NEED - days) + '일', `${days}/${NEED}일 채움`, null)
     + tile('판정', esc(r.v || '-'), esc(r.why || '').slice(0, 22) || '-', r.v === '실전 후보' ? true : null)
-    + `</div>` + downNote();
+    + `</div>` + tradeNote() + downNote();
+}
+
+function tradeNote() {   // 참고 (재판 14, 판정에 안 씀): 가상 매매 건수와 승
+  const a = PA && PA.all && PA.all[sel];
+  if (!a || a.sells == null) return '';
+  return `<p class="note" style="margin-top:10px">참고: 가상 매매 ${a.sells}건 중 ${a.wins}승 (매도 1건 = 매매 1회, 비용 뺀 손익이 0보다 크면 승). 건수가 적으면 운이 크게 섞임. 3월 판정 아님.</p>`;
 }
 
 function downNote() {   // 참고 (재판 13, 판정에 안 씀): 가상 운용 기간에 하락장을 겪었는지

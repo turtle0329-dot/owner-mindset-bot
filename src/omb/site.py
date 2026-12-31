@@ -115,6 +115,9 @@ def paper(cfg: dict, base: Market | None = None) -> dict:
             out["all"][k] = {"label": S.label, "equity": [_f(x) for x in e2.reindex(eq.index)],
                              "mdd": _f(sm.get("mdd"), 4), "trades": int(len(t2)),
                              "win_rate": _f(sm.get("win_rate"), 3)}
+            sells = t2[t2["side"] == "SELL"] if len(t2) else t2   # 매도 1건 = 매매 1회, 비용 뺀 손익 > 0 이면 승 (참고)
+            out["all"][k]["sells"] = int(len(sells))
+            out["all"][k]["wins"] = int((sells["pnl"] > 0).sum()) if len(sells) else 0
         for k, v in out["all"].items():
             e = [x for x in v["equity"] if x is not None]
             v["final"] = e[-1] if e else capital

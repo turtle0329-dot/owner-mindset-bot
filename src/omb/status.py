@@ -87,6 +87,9 @@ def collect(site: Path) -> dict:
     if lc:   # 재판 8 판결 조건: 실전 조합 vs SPY (최신 코드, -20% 규칙, 세금)
         st["live_check"] = {k: lc.get(k) for k in ("verdict", "clearly_smaller_mdd", "after_tax_ok", "live", "spy")}
         st["live_check"]["stop_rate"] = (lc.get("stop_test") or {}).get("stop_rate")
+    cc = _json(rep / "cost_check.json")
+    if cc:   # 재판 14: 실제 한투 비용으로 다시 계산 (참고, 3월 판정 아님)
+        st["cost_check"] = {k: cc.get(k) for k in ("note", "commission", "live", "spy")}
     miss = _json(DATA / "prices_missing.json") or {}
     st["tiingo_left"] = sum(v == "yahoo" for v in miss.values()) if isinstance(miss, dict) else None
     # 실전, 키 (있다/없다만)
