@@ -47,7 +47,7 @@ def kis_symbol(t: str) -> str:
 
 
 class KIS:
-    def __init__(self, min_interval: float = 0.6, mode: str = "paper"):
+    def __init__(self, min_interval: float | None = None, mode: str = "paper"):
         if mode not in TR:
             raise KISError("mode 는 paper 또는 real")
         if not configured(mode):
@@ -61,7 +61,8 @@ class KIS:
         self.cano, self.prdt = acct[:8], acct[8:]
         self.url = PAPER_URL if mode == "paper" else REAL_URL
         self.token_file = TOKEN_FILE if mode == "paper" else TOKEN_FILE.with_name("kis_token_real.json")
-        self.min_interval = min_interval    # 모의투자 서버 초당 2건 제한
+        # 모의투자 서버는 호출 제한이 빡빡함: 1초 간격 (실전 0.6초)
+        self.min_interval = min_interval if min_interval is not None else (1.0 if mode == "paper" else 0.6)
         self._last = 0.0
         self.s = requests.Session()
         self.token = self._token()
@@ -73,8 +74,12 @@ class KIS:
             d = json.loads(self.token_file.read_text())
             if d.get("app") == self.key[:6] and datetime.fromisoformat(d["expires"]) > datetime.now() + timedelta(minutes=30):
                 return d["token"]
-        r = requests.post(f"{self.url}/oauth2/tokenP", timeout=20, headers={"content-type": "application/json"},
-                          data=json.dumps({"grant_type": "client_credentials", "appkey": self.key, "appsecret": self.secret}))
+        body = json.dumps({"grant_type": "client_credentials", "appkey": self.key, "appsecret": self.secret})
+        for attempt in range(2):   # 토큰은 1분에 1번만 발급됨: 막히면 61초 뒤 한 번 더
+            r = requests.post(f"{self.url}/oauth2/tokenP", timeout=20, headers={"content-type": "application/json"}, data=body)
+            if r.status_code == 200 or attempt or not ("EGW00133" in r.text or "1분" in r.text):
+                break
+            time.sleep(61)
         if r.status_code != 200:
             raise KISError(f"토큰 발급 실패 {r.status_code}: {r.text[:200]}")
         j = r.json()
@@ -91,10 +96,15 @@ class KIS:
         self._last = time.time()
         h = {"content-type": "application/json; charset=utf-8", "authorization": f"Bearer {self.token}",
              "appkey": self.key, "appsecret": self.secret, "tr_id": tr_id, "custtype": "P", "tr_cont": ""}
-        if method == "GET":
-            r = self.s.get(self.url + path, headers=h, params=params, timeout=20)
-        else:
-            r = self.s.post(self.url + path, headers=h, data=json.dumps(params), timeout=20)
+        for attempt in range(2):   # 초당 호출 수 초과(EGW00201)면 잠깐 쉬고 한 번 더 (주문은 다시 보내지 않음)
+            if method == "GET":
+                r = self.s.get(self.url + path, headers=h, params=params, timeout=20)
+            else:
+                r = self.s.post(self.url + path, headers=h, data=json.dumps(params), timeout=20)
+            if method != "GET" or attempt or "EGW00201" not in r.text:
+                break
+            time.sleep(1.5)
+            self._last = time.time()
         try:
             j = r.json()
         except ValueError:

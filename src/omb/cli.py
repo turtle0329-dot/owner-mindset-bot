@@ -66,7 +66,7 @@ def cmd_update(a, cfg):
 def cmd_kis_check(a, cfg):
     from .broker_kis import KIS
     k = KIS()
-    print(f"토큰 정상. 주문가능 ${k.cash():,.2f}")
+    print(f"[읽기 전용 점검: 주문 안 함] {k.mode} 서버 연결, 토큰 정상. 주문가능 ${k.cash():,.2f}")
     for t, h in k.holdings().items():
         print(f"  {t:6s} {h['qty']:>6.0f}주  평가 ${h['value']:,.0f}  평단 {h['avg']:.2f}")
     print(f"AAPL 시세: {k.price('AAPL')}")

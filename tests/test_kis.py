@@ -115,3 +115,26 @@ def test_breach_without_spy_and_sent_today(tmp_path):
     assert not broker_kis.sent_today(f)
     broker_kis.mark_sent(f)
     assert broker_kis.sent_today(f)
+
+
+def test_kis_get_retries_rate_limit_once(monkeypatch, tmp_path):
+    monkeypatch.setattr(broker_kis, "TOKEN_FILE", tmp_path / "t.json")
+    monkeypatch.setattr(broker_kis, "EXCG_FILE", tmp_path / "e.json")
+    monkeypatch.setattr(broker_kis.time, "sleep", lambda s: None)
+    for k, v in {"KIS_APP_KEY": "k" * 10, "KIS_APP_SECRET": "s", "KIS_ACCOUNT": "12345678-01"}.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setattr(broker_kis.requests, "post", lambda *a, **kw: _R(
+        {"access_token": "T", "access_token_token_expired": "2099-01-01 00:00:00"}))
+    n = {"get": 0}
+
+    class S:
+        def get(self, url, headers, params, timeout):
+            n["get"] += 1
+            if n["get"] == 1:
+                return _R({"rt_cd": "1", "msg_cd": "EGW00201", "msg1": "초당 거래건수를 초과하였습니다."}, 500)
+            return _R({"rt_cd": "0", "output": {"last": "190.5"}})
+
+    k = broker_kis.KIS()
+    assert k.min_interval == 1.0
+    k.s = S()
+    assert k.price("AAPL")[0] == 190.5 and n["get"] == 2
