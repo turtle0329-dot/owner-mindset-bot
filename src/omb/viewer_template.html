@@ -92,6 +92,7 @@ h1{font-size:22px}
 .vt tr:not(.sel) td.nm,.vt tr:not(.sel) td.vd{grid-column:auto}
 .vt tr:not(.sel) td.n:not(.pr),.vt tr:not(.sel) .desc,.vt tr:not(.sel) td.vd span{display:none}
 .vt tr:not(.sel) td.n.pr::before{display:none}
+.lg td,.lg th{padding:6px 8px;font-size:13px}
 .vt tr:not(.sel) td.vd b{margin:0}
 }
 </style>
@@ -108,6 +109,7 @@ h1{font-size:22px}
     <div class="row"><div class="mut" id="rkSub">불러오는 중</div>
       <div class="seg"><button id="sR" aria-pressed="true">수익순</button><button id="sD" aria-pressed="false">손실 적은 순</button></div></div>
     <div class="scroll"><table class="vt" id="rk"></table></div>
+    <div id="log" style="margin-top:14px"></div>
     <p class="note">실전 후보: 가상 운용 60거래일 이상, 가상 수익이 SPY보다 2%p 넘게 뒤지지 않음, 백테스트 최대낙폭 -40%보다 작음, 2010년 이후 SPY를 이긴 해가 절반 이상이거나 샤프가 SPY 이상(방어형). 백테스트 수치는 2010년 6월 이후(모든 전략이 실제 운용한 기간)이고, 같은 자료로 맞춘 결과라 실전에서는 낮아질 수 있습니다. <span id="liveNote"></span></p>
 
     <div class="row" style="margin-top:30px"><h2 style="margin:0">평가금액</h2>
@@ -144,6 +146,7 @@ const NEED = 60;
 let D = null, SG = null, PA = null, V = null, sortBy = 'ret', chartMode = 'past', chart = null, sel = null;
 const ACC = '#ff7a1a';
 const cv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const tw = k => { const a = PA && PA.all && PA.all[k]; return a && a.sells != null ? `${a.sells}건 ${a.wins}승` : '-'; };
 const won = x => Math.round(x).toLocaleString('ko-KR') + '원';
 
 function rows() {   // 판정은 서버(verify.py)가 계산: 사이트와 실전 선정이 같은 결과
@@ -166,12 +169,25 @@ function drawRank() {
   if (!sel || !list.some(r => r.k === sel)) sel = list.some(r => r.k === 'LIVE') ? 'LIVE' : list.length ? list[0].k : null;   // 처음엔 실전 조합 (수익 1등 아님)
   const tr = (r, n) => `<tr data-k="${r.k}" class="${r.k === 'SPY' ? 'base' : ''}${r.k === sel ? ' sel' : ''}"><td class="no">${n ?? ''}</td>
     <td class="nm" data-r="${n ? n + '위' : '기준'}">${esc(r.name || NAME[r.k])}${r.desc ? `<div class="desc">${esc(r.desc)}</div>` : ''}</td>
-    <td class="n pr" data-l="가상 운용 수익">${sg(r.pret)}</td><td class="n" data-l="가상 운용 낙폭">${pct(r.pmdd)}</td><td class="n" data-l="백테스트 연복리">${sg(r.cagr)}</td><td class="n" data-l="백테스트 최대낙폭">${pct(r.mdd)}</td><td class="n mut" data-l="최근 1년 (참고)">${sg(r.r1)}</td>
+    <td class="n pr" data-l="가상 운용 수익">${sg(r.pret)}</td><td class="n" data-l="가상 운용 낙폭">${pct(r.pmdd)}</td><td class="n" data-l="백테스트 연복리">${sg(r.cagr)}</td><td class="n" data-l="백테스트 최대낙폭">${pct(r.mdd)}</td><td class="n mut" data-l="최근 1년 (참고)">${sg(r.r1)}</td><td class="n mut" data-l="가상 매매 (참고)">${tw(r.k)}</td>
     <td class="vd">${r.k === 'SPY' ? '<span>기준</span>' : `<b class="${r.v === '실전 후보' ? 'go' : ''}">${r.v}</b><span>${esc(r.why)}</span>`}</td></tr>`;
-  $('rk').innerHTML = `<thead><tr><th></th><th>전략</th><th class="n">가상 운용<br>수익</th><th class="n">가상 운용<br>낙폭</th><th class="n">백테스트<br>연복리</th><th class="n">백테스트<br>최대낙폭</th><th class="n" title="설정을 고를 때 이미 쓴 자료라 검증이 아님. 판정에 안 씀">최근 1년<br>(참고)</th><th>판정</th></tr></thead><tbody>`
-    + (list.length ? list.map((r, i) => tr(r, i + 1)).join('') + (spy ? tr(spy) : '') : '<tr><td colspan="8" class="mut">아직 자료가 없습니다.</td></tr>') + '</tbody>';
+  $('rk').innerHTML = `<thead><tr><th></th><th>전략</th><th class="n">가상 운용<br>수익</th><th class="n">가상 운용<br>낙폭</th><th class="n">백테스트<br>연복리</th><th class="n">백테스트<br>최대낙폭</th><th class="n" title="설정을 고를 때 이미 쓴 자료라 검증이 아님. 판정에 안 씀">최근 1년<br>(참고)</th><th class="n" title="매도 1건 = 매매 1회, 비용 뺀 손익이 0보다 크면 승. 3월 판정 아님">가상 매매<br>(참고)</th><th>판정</th></tr></thead><tbody>`
+    + (list.length ? list.map((r, i) => tr(r, i + 1)).join('') + (spy ? tr(spy) : '') : '<tr><td colspan="9" class="mut">아직 자료가 없습니다.</td></tr>') + '</tbody>';
   $('rk').querySelectorAll('tbody tr[data-k]').forEach(t => t.onclick = () => { if (t.dataset.k === 'SPY') return; sel = t.dataset.k; drawRank(); drawChart(); });
-  drawCard(rs);
+  drawCard(rs); drawLog();
+}
+
+function drawLog() {   // 누른 전략의 가상 매매 기록 (최근 40건, 읽기 전용)
+  const a = PA && PA.all && PA.all[sel], el = $('log');
+  const L = a && a.log ? a.log : [];
+  if (!L.length) { el.innerHTML = ''; return; }
+  const SD = {BUY:'매수', SELL:'매도'};
+  el.innerHTML = `<details class="card" style="padding:12px 16px"><summary style="cursor:pointer"><b>${esc(NAME[sel] || sel)}</b> 가상 매매 기록 (최근 ${L.length}건, 누르면 펼침)</summary>
+    <div class="scroll"><table class="lg"><thead><tr><th>날짜</th><th>종목</th><th>구분</th><th class="n">수량</th><th class="n">가격</th><th class="n">비용</th><th class="n">손익</th><th>이유</th></tr></thead><tbody>`
+    + L.map(x => `<tr><td>${esc(x.d)}</td><td>${esc(x.t)}</td><td>${SD[x.side] || esc(x.side)}</td><td class="n">${x.q != null ? (+x.q).toFixed(2) : '-'}</td>`
+      + `<td class="n">$${x.px != null ? x.px.toFixed(2) : '-'}</td><td class="n">$${x.cost != null ? x.cost.toFixed(2) : '-'}</td>`
+      + `<td class="n">${x.pnl == null ? '' : (x.pnl >= 0 ? '+$' : '-$') + Math.abs(x.pnl).toFixed(2)}</td><td class="mut" style="white-space:normal;min-width:12em">${esc(x.why)}</td></tr>`).join('')
+    + `</tbody></table></div><p class="note">일봉이라 시간 없음: 장 마감에 정하고 다음 날 시가에 체결. 비용 = 수수료 0.1% + 호가 차이 0.05%. 손익은 매도 때만 (비용 뺀 값). 참고, 3월 판정 아님.</p></details>`;
 }
 
 function drawCard(rs) {   // 큰 카드 1개: 선택한 전략의 가상 운용 평가금액 + 판정 기준 칸 (수익 순위 아님)

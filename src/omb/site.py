@@ -118,6 +118,12 @@ def paper(cfg: dict, base: Market | None = None) -> dict:
             sells = t2[t2["side"] == "SELL"] if len(t2) else t2   # 매도 1건 = 매매 1회, 비용 뺀 손익 > 0 이면 승 (참고)
             out["all"][k]["sells"] = int(len(sells))
             out["all"][k]["wins"] = int((sells["pnl"] > 0).sum()) if len(sells) else 0
+            c, sl = cfg["fees"]["commission"], cfg["fees"]["slippage"]   # 매매 기록 (최근 40건, 화면 표시용)
+            out["all"][k]["log"] = [{"d": str(pd.Timestamp(r["date"]).date()), "t": r["ticker"], "side": r["side"],
+                                     "q": _f(r["shares"], 4), "px": _f(r["price"]), "v": _f(r["value"]),
+                                     "cost": _f(r["value"] * (c + sl)), "pnl": _f(r["pnl"]) if r["side"] == "SELL" else None,
+                                     "why": str(r["reason"])[:80]}
+                                    for _, r in (t2.tail(40).iloc[::-1].iterrows() if len(t2) else [])]
         for k, v in out["all"].items():
             e = [x for x in v["equity"] if x is not None]
             v["final"] = e[-1] if e else capital
@@ -187,6 +193,13 @@ def build(out: Path | None = None, log=print) -> Path:
             dd = (cs / cs.cummax() - 1).min()
             pj["all"]["LIVE"] = {"equity": [round(float(x), 2) for x in cs.reindex(pe.index)], "final": float(cs.iloc[-1]),
                                  "ret": float(cs.iloc[-1] / cs.iloc[0] - 1), "mdd": float(dd), "names": verify.live_name(lw)}
+            # 실전 조합의 매매 건수/기록 = 구성 전략들의 것 (각 전략 300만 원 기준, 참고)
+            sub = [pj["all"][k] for k in lw if k in pj["all"]]
+            pj["all"]["LIVE"]["sells"] = sum(x.get("sells", 0) for x in sub)
+            pj["all"]["LIVE"]["wins"] = sum(x.get("wins", 0) for x in sub)
+            pj["all"]["LIVE"]["log"] = sorted((dict(r, why=f"[{verify.NAMES.get(k, (k,))[0]}] " + r["why"])
+                                               for k in lw if k in pj["all"] for r in pj["all"][k].get("log", [])),
+                                              key=lambda r: r["d"], reverse=True)[:40]
     if lw and "LIVE" in past:
         past["LIVE"]["names"] = verify.live_name(lw)
     # 실전 조합(LIVE)을 넣은 뒤에 저장: 사이트 카드와 그래프에 실전 조합 선이 나오게
