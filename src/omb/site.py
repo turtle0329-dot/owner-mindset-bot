@@ -167,8 +167,6 @@ def build(out: Path | None = None, log=print) -> Path:
     log("가상계좌 계산...")
     pj = paper(cfg, base=mkt)
     pj["built"] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    (tmp / "paper.json").write_text(json.dumps(pj, ensure_ascii=False))
-    _freeze_paper(pj)
     # 실전 투입 검증 (사이트와 실전 선정이 같은 판정 사용)
     past = {}
     if tag:
@@ -188,6 +186,14 @@ def build(out: Path | None = None, log=print) -> Path:
                                  "ret": float(cs.iloc[-1] / cs.iloc[0] - 1), "mdd": float(dd), "names": verify.live_name(lw)}
     if lw and "LIVE" in past:
         past["LIVE"]["names"] = verify.live_name(lw)
+    # 실전 조합(LIVE)을 넣은 뒤에 저장: 사이트 카드와 그래프에 실전 조합 선이 나오게
+    (tmp / "paper.json").write_text(json.dumps(pj, ensure_ascii=False))
+    _freeze_paper(pj)
+    if tag and "LIVE" in eqdf and (tmp / "data.json").exists():
+        dj = json.loads((tmp / "data.json").read_text())
+        lv = eqdf["LIVE"].reindex(pd.to_datetime(dj["dates"]))
+        dj["equity"]["LIVE"] = [round(float(x), 1) if x == x else None for x in lv]
+        (tmp / "data.json").write_text(json.dumps(dj, ensure_ascii=False, separators=(",", ":")))
     rows = verify.judge(past, pj, cfg.get("live", {}).get("min_paper_days", 60))
     vj = {"rows": rows, "past_from": verify.PAST_FROM, "report": tag,
           "live": {"enabled": bool(cfg.get("live", {}).get("enabled")),
