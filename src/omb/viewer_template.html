@@ -245,16 +245,33 @@ function drawChart() {
     grid:{vertLines:{visible:false}, horzLines:{color:cv('--grid')}}, rightPriceScale:{borderVisible:false, mode: live ? 0 : 1},
     timeScale:{borderVisible:false, minBarSpacing:0.05}, crosshair:{mode:0}, localization:{locale:'ko-KR'}, handleScroll:false, handleScale:false});
   const keys = ORDER.filter(k => k !== sel).concat(sel ? [sel] : []);   // 선택한 선을 맨 위에
+  const lines = [];
   for (const k of keys) {
     const v = live ? (PA.all[k] || {}).equity : (D.equity[k]);
     if (!v) continue;
     const on = k === sel, spy = k === 'SPY';
-    chart.addLineSeries({color: on ? cv('--acc') : spy ? cv('--spy') : cv('--other'), lineWidth: on ? 3 : spy ? 1.5 : 1.5, lineStyle: spy ? 2 : 0,
+    const ser = chart.addLineSeries({color: on ? cv('--acc') : spy ? cv('--spy') : cv('--other'), lineWidth: on ? 3 : spy ? 1.5 : 1.5, lineStyle: spy ? 2 : 0,
       priceLineVisible:false, lastValueVisible: on || spy, title: on || spy ? NAME[k] : '', crosshairMarkerVisible:false})
-      .setData(dates.map((d, i) => ({time:d, value:v[i]})).filter(x => x.value != null));
+    ser.setData(dates.map((d, i) => ({time:d, value:v[i]})).filter(x => x.value != null));
+    lines.push([k, ser]);
   }
   chart.timeScale().fitContent();
-  $('chNote').innerHTML = `<span class="pick">${esc(NAME[sel] || '')}</span> 강조 중 (표에서 다른 전략을 누르면 바뀜), 점선은 SPY, 회색은 나머지 전략. `
+  // 그래프를 누르면 누른 곳에서 가장 가까운 선의 전략으로 바뀜 (SPY 제외)
+  chart.subscribeClick(p => {
+    if (!p || !p.point || !p.seriesData) return;
+    let best = null, bd = 28;
+    for (const [k, ser] of lines) {
+      if (k === 'SPY') continue;
+      const d = p.seriesData.get(ser);
+      if (!d || d.value == null) continue;
+      const y = ser.priceToCoordinate(d.value);
+      if (y == null) continue;
+      const dist = Math.abs(y - p.point.y);
+      if (dist < bd) { bd = dist; best = k; }
+    }
+    if (best && best !== sel) { sel = best; drawRank(); drawChart(); }
+  });
+  $('chNote').innerHTML = `<span class="pick">${esc(NAME[sel] || '')}</span> 강조 중 (표나 그래프의 다른 선을 누르면 바뀜), 점선은 SPY, 회색은 나머지 전략. `
     + (live ? `${esc(PA.start)}부터 전략마다 ${usd(PA.capital)}(300만 원) 시작.` : `${esc(D.start)}부터 ${usd(D.capital)}(300만 원) 시작, 로그 눈금.`);
 }
 
