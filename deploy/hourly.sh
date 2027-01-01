@@ -29,7 +29,7 @@ elif [ "$LEFT" = "0" ] && [ "$(cat reports/full_v2/code.txt 2>/dev/null)" != "$C
   rm -f reports/.bt_running
 fi
 # 실전 조합 점검이 없거나 백테스트보다 오래됐으면 다시 (재판 8)
-if [ -f reports/full_v2/equity.csv ] && [ ! reports/full_v2/live_check.json -nt reports/full_v2/equity.csv ]; then
+if [ -f reports/full_v2/equity.csv ] && { [ ! reports/full_v2/live_check.json -nt reports/full_v2/equity.csv ] || ! grep -q cagr_wo_best1 reports/full_v2/live_check.json; }; then
   $PY -m omb.live_check full_v2 >/dev/null || true
 fi
 [ -d /var/www/omb/site ] && $PY -m omb.status /var/www/omb/site >/dev/null || true
