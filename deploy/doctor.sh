@@ -68,7 +68,7 @@ S "로그 (마지막 줄과 오류)"
 for f in logs/*.log; do
   echo "--- $f ($(stat -c %y $f | cut -c1-16))"
   tail -4 "$f" | cut -c1-160
-  n=$(grep -cE "Traceback|Error|Killed|MemoryError|실패" "$f"); [ "$n" != "0" ] && echo "  오류 관련 줄 $n개, 마지막:" && grep -E "Traceback|Error|Killed|MemoryError|실패" "$f" | tail -3 | cut -c1-200
+  n=$(grep -E "Traceback|Error|Killed|MemoryError|실패" "$f" | grep -cvE "실패 0|실패: 0"); [ "$n" != "0" ] && echo "  오류 관련 줄 $n개, 마지막:" && grep -E "Traceback|Error|Killed|MemoryError|실패" "$f" | grep -vE "실패 0|실패: 0" | tail -3 | cut -c1-200
 done
 S "메모리 부족으로 강제 종료된 기록"
 dmesg 2>/dev/null | grep -iE "killed process|out of memory" | tail -3 || journalctl -k 2>/dev/null | grep -iE "killed process" | tail -3

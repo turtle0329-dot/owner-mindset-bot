@@ -21,12 +21,42 @@ WIKI = "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"
 def download(refresh: bool = False) -> pd.DataFrame:
     if refresh or not PATH.exists():
         r = http.get(URL, host_key="github")
-        r.raise_for_status()
-        PATH.parent.mkdir(parents=True, exist_ok=True)
-        PATH.write_bytes(r.content)
+        if r.status_code != 200 and PATH.exists():
+            # 2026-12 출처 저장소가 파일 이름을 바꿈 (새 파일은 그 날 쓰던 티커로 바뀌어 가격 파일과 안 맞음).
+            # 받은 파일(2026-12 까지)을 그대로 쓰고, 그 뒤 변경은 위키백과 현재 목록으로 보정 -> 주간 갱신이 멈추지 않게
+            print(f"S&P500 구성 이력 갱신 실패 ({r.status_code}): 저장된 파일 사용")
+        else:
+            r.raise_for_status()
+            PATH.parent.mkdir(parents=True, exist_ok=True)
+            PATH.write_bytes(r.content)
+    if refresh:
+        _append_current(log=print)
     df = pd.read_csv(PATH, parse_dates=["date"])
     df["tickers"] = df["tickers"].str.split(",")
     return df.sort_values("date").reset_index(drop=True)
+
+
+def _append_current(log=print) -> None:
+    """저장된 이력의 마지막 날짜 뒤 변경을 위키백과 현재 목록으로 보정: 다르면 오늘 날짜 줄을 추가 (지난 날짜는 안 바꿈)."""
+    try:
+        cur = current_from_wikipedia()
+    except Exception as e:
+        log(f"위키백과 현재 구성 확인 실패: {e}")
+        return
+    if len(cur) < 480:   # 표를 잘못 읽은 경우 방어
+        log(f"위키백과 구성 {len(cur)}개: 이상해서 보정 안 함")
+        return
+    df = pd.read_csv(PATH)
+    last = set(str(df["tickers"].iloc[-1]).split(","))
+    if set(cur) == last:
+        return
+    today = pd.Timestamp.today().normalize()
+    if pd.Timestamp(df["date"].iloc[-1]) >= today:
+        return
+    add, rem = sorted(set(cur) - last), sorted(last - set(cur))
+    with PATH.open("a") as f:
+        f.write(f'{today.date()},"{",".join(sorted(cur))}"\n')
+    log(f"S&P500 구성 보정 ({today.date()}): 추가 {add}, 제외 {rem}")
 
 
 def current_from_wikipedia() -> list[str]:

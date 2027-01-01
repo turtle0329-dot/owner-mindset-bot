@@ -47,7 +47,7 @@ def _log(name: str) -> dict | None:
     if start is None:
         return {"last": None}
     run = lines[start:]
-    errs = [x for x in run if "Traceback" in x or "Error" in x or "실패" in x]
+    errs = [x for x in run if ("Traceback" in x or "Error" in x or "실패" in x) and "실패 0" not in x and "실패: 0" not in x]
     out = {"last": run[0][3:].strip(), "lines": len(run) - 1, "error": bool(errs)}
     if errs:
         out["error_line"] = errs[-1].strip()[:200]
