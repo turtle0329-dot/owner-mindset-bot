@@ -5,17 +5,17 @@
 
 ## 필수
 
-### 1. GitHub 2단계 인증 (5분, 보안에서 가장 중요)
+### 1. GitHub 2단계 인증 (5분, 보안에서 가장 중요) -- 완료 (2027-01-01)
 서버가 매시간 GitHub 코드를 받아 실행하므로, GitHub 계정을 지키는 게 서버를 지키는 것입니다.
 1. github.com 로그인 -> 오른쪽 위 프로필 사진 -> **Settings**
 2. 왼쪽 **Password and authentication** -> **Two-factor authentication** -> **Enable**
 3. 휴대폰 인증 앱(Google Authenticator 등)으로 QR 찍기 -> 복구 코드는 따로 저장
 
-### 2. 구글 계정 2단계 인증 (5분)
+### 2. 구글 계정 2단계 인증 (5분) -- 완료 (2027-01-01)
 구글 계정으로 서버(구글 클라우드)에 바로 들어갈 수 있습니다.
 1. myaccount.google.com -> **보안** -> **2단계 인증** -> 켜기
 
-### 3. 서버 점검 (5분) -> 결과를 Claude 에게 붙여 넣기
+### 3. 서버 점검 (5분) -- 완료 (2027-01-01) -> 결과를 Claude 에게 붙여 넣기
 1. console.cloud.google.com -> **Compute Engine** -> **VM 인스턴스** -> `fx-server` 줄의 **SSH** 버튼
 2. 열린 검은 창에 아래 한 줄을 붙여 넣고 Enter
    ```
@@ -23,7 +23,7 @@
    ```
 3. 나온 글을 전부 복사해서 Claude 에게 붙여 넣기 (키 값은 안 나오고 이름만 나옴)
 
-### 4. 점검용 페이지 켜기 (5분) -> Claude 가 직접 서버 상태를 볼 수 있게
+### 4. 점검용 페이지 켜기 (5분) -- 완료 (2027-01-01) -> Claude 가 직접 서버 상태를 볼 수 있게
 같은 SSH 창에서:
 ```
 sudo bash /opt/omb/app/deploy/status_setup.sh
